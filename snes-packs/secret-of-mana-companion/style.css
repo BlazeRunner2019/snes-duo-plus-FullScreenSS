@@ -77,3 +77,58 @@ bar > label { font-size: 9px; font-weight: bold; }
 .skill-name { font-size: 11px; }
 .skill.equipped .skill-name { color: var(--trim); font-weight: bold; }
 .skill-value { font-size: 10px; color: var(--muted); }
+
+/* Location, money and the page tabs, on every page. */
+.game { flex: 1; gap: 8px; }
+.top { gap: 6px; }
+.place { flex: 1; font-size: 15px; font-weight: bold; color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.tabs { flex-direction: row; gap: 6px; }
+.tab {
+    flex: 1;
+    padding: 5px 0;
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-align: center;
+}
+.tab.on { background: var(--trim); color: #1a1430; }
+
+/* The action grid: 4 x 4 cells, the chosen one lit. */
+.grid-row { align-items: center; gap: 10px; }
+.grid { flex-direction: row; flex-wrap: wrap; gap: 2px; width: 62px; }
+.cell { width: 14px; height: 14px; border-radius: 2px; background: #0b1430; border: 1px solid #34487a; }
+.cell.on { background: var(--hero, var(--trim)); border-color: #fff; }
+.grid-text { flex: 1; font-size: 10px; color: var(--muted); white-space: normal; }
+
+/* Gear: one column per slot. */
+.gear-cols { flex-direction: row; gap: 8px; align-items: flex-start; }
+.skill-value { white-space: nowrap; }
+
+/* Weapons: one row per weapon. */
+.weapon-list { gap: 5px; }
+.weapon { align-items: center; gap: 10px; padding: 7px 12px; border-radius: 8px; background: var(--panel); }
+.weapon.missing { opacity: .45; }
+.weapon-kind { width: 90px; color: var(--trim); font-size: 10px; font-weight: bold; letter-spacing: 1px; }
+.weapon-name { flex: 1; font-size: 13px; font-weight: bold; }
+.weapon-level { width: 40px; color: var(--muted); font-size: 11px; }
+.weapon-who { width: 110px; text-align: right; color: var(--mp); font-size: 11px; }
+
+/* Items and seeds. */
+.skill.none .skill-name { color: var(--muted); }
+.section-row { justify-content: space-between; align-items: center; }
+.seed-count { color: #fff; }
+.seeds { flex-direction: row; flex-wrap: wrap; gap: 5px; }
+.seed {
+    width: 70px;
+    padding: 6px 0;
+    border-radius: 6px;
+    text-align: center;
+    font-size: 11px;
+    color: #4a5a80;
+    background: #0b1430;
+    border: 1px solid #22305a;
+}
+.seed.has { color: #1a1430; background: var(--trim); border-color: var(--trim); font-weight: bold; }

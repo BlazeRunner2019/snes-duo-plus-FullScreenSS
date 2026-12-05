@@ -103,27 +103,64 @@ static void super_metroid(void) {
     poke8(0xD829, 0x03);                       // Kraid, Spore Spawn
     poke16(0x09E0, 1); poke16(0x09DE, 12); poke16(0x09DC, 47);
 
+    poke16(0x0AF6, 0x0180); poke16(0x0AFA, 0x0280); // Samus: screen (1, 2) of the room
+    set_bit(0xD870, 49);                       // two Norfair items taken: Missile (lava room) ...
+    set_bit(0xD870, 50);                       // ... and the Ice Beam
+
+    // Every page carries the frame: area, room, time, energy and ammo; L / R go round the four pages.
     CHECK_PACK(pack, "{}",
-        "eq(r.ready, true, 'ready')\n"
-        "eq(r.area, 'Norfair', 'area'); eq(r.room, 'Bubble Mountain', 'room'); eq(r.time, '1:12:47', 'time')\n"
+        "eq(r.ready, true, 'ready'); eq(r.page, 'map', 'page'); eq(r.prev, 'log', 'prev'); eq(r.next, 'status', 'next')\n"
+        "eq(r.area, 'NORFAIR', 'area'); eq(r.room, 'Bubble Mountain', 'room'); eq(r.time, '1:12:47', 'time')\n"
         "eq(r.energy, 438, 'energy'); eq(r.energyText, '38', 'energyText'); eq(r.tankCount, 5, 'tanks')\n"
         "eq(#r.tanks, 5, '#tanks'); eq(r.tanks[4].full, true, 'tank 4'); eq(r.tanks[5].full, false, 'tank 5')\n"
         "eq(r.reserve, 60, 'reserve'); eq(r.hasReserve, true, 'hasReserve')\n"
         "eq(r.missiles, 27, 'missiles'); eq(r.maxSupers, 10, 'maxSupers'); eq(r.pbs, 5, 'pbs')\n"
         // 5 tanks + 1 reserve + 7 + 2 + 2 ammo packs + 5 items + 3 beams
         "eq(r.percent, '25%', 'percent'); eq(r.majors, '1/5', 'majors')\n"
-        "local by = {}; for _, i in ipairs(r.items) do by[i.short] = i end; for _, i in ipairs(r.beams) do by[i.short] = i end\n"
-        "eq(by['HI-JUMP'].has, true, 'hi-jump'); eq(by['HI-JUMP'].off, true, 'hi-jump off')\n"
-        "eq(by.MORPH.has, true, 'morph'); eq(by.MORPH.off, false, 'morph on')\n"
-        "eq(by.GRAVITY.has, false, 'gravity'); eq(by.SPAZER.off, true, 'spazer off'); eq(by.PLASMA.has, false, 'plasma')\n"
-        "local b = {}; for _, x in ipairs(r.bosses) do b[x.name] = x.dead end\n"
-        "eq(b.Kraid, true, 'Kraid'); eq(b['Spore Spawn'], true, 'Spore Spawn'); eq(b['Bomb Torizo'], true, 'Bomb Torizo')\n"
-        "eq(b.Phantoon, false, 'Phantoon'); eq(b.Ridley, false, 'Ridley')");
+        // The map: nothing explored yet, Samus in Bubble Mountain (its top left cell 22, 3) at (22 + 1, 3 + 2)
+        "local m = r.map; eq(m.has, true, 'map drawn'); eq(m.image:sub(1, 4), 'gfx:', 'image'); eq(m.onMap, true, 'onMap')\n"
+        "eq(m.coords, 'X23 Y05', 'coords'); eq(m.explored, 0, 'explored'); eq(m.items, 'ITEMS 2/30', 'items')");
 
-    // Low energy, and a room the table doesn't name.
+    // Explore Samus's cell and the one right of it: the map is redrawn and counts them.
+    // (one bit per cell, row by row, 4 bytes a row, the leftmost cell in the top bit)
+    poke8(0x07F7 + 5 * 4 + 2, 0x01);           // x 23
+    poke8(0x07F7 + 5 * 4 + 3, 0x80);           // x 24
+    CHECK_PACK(pack, "{ page = 'map' }",
+        "local m = r.map; eq(m.has, true, 'map drawn'); eq(m.explored, 0, 'explored rounds down'); eq(m.coords, 'X23 Y05', 'coords')");
+    // Every cell explored.
+    for (int i = 0; i < 0x100; i++) poke8(0x07F7 + i, 0xFF);
+    CHECK_PACK(pack, "{ page = 'map' }", "eq(r.map.explored, 100, 'all explored'); eq(r.map.exploredText, 'EXPLORED 100%', 'text')");
+
+    CHECK_PACK(pack, "{ page = 'status' }",
+        "eq(r.prev, 'map', 'prev'); eq(r.next, 'sectors', 'next')\n"
+        "local by = {}; for _, l in ipairs({ r.items, r.beams, r.suits }) do for _, i in ipairs(l) do by[i.short] = i end end\n"
+        "eq(by['HI-JUMP'].has, true, 'hi-jump'); eq(by['HI-JUMP'].off, true, 'hi-jump off'); eq(by['HI-JUMP'].on, false, 'hi-jump not on')\n"
+        "eq(by['MORPH BALL'].on, true, 'morph'); eq(by.VARIA.on, true, 'varia')\n"
+        "eq(by.GRAVITY.missing, true, 'gravity'); eq(by.SPAZER.off, true, 'spazer off'); eq(by.PLASMA.has, false, 'plasma')");
+
+    CHECK_PACK(pack, "{ page = 'sectors' }",
+        "eq(#r.sectors, 6, '#sectors'); local n = r.sectors[3]; eq(n.name, 'NORFAIR', 'norfair'); eq(n.here, true, 'here')\n"
+        "eq(n.got, 2, 'got'); eq(n.total, 30, 'total'); eq(n.text, '2/30', 'text'); eq(n.complete, false, 'complete')\n"
+        "eq(r.sectors[1].total, 13, 'crateria'); eq(r.sectors[2].total, 31, 'brinstar'); eq(r.sectors[4].total, 8, 'ship')\n"
+        "eq(r.sectors[5].total, 18, 'maridia'); eq(r.sectors[6].hasItems, false, 'tourian')\n"
+        "local b = {}; for _, x in ipairs(r.sectors[2].bosses) do b[x.name] = x.dead end; eq(b.Kraid, true, 'Kraid')");
+
+    CHECK_PACK(pack, "{ page = 'log', }",
+        "local b = {}; for _, x in ipairs(r.bosses) do b[x.name] = x.dead end\n"
+        "eq(b.KRAID, true, 'Kraid'); eq(b['SPORE SPAWN'], true, 'Spore Spawn'); eq(b['BOMB TORIZO'], true, 'Bomb Torizo')\n"
+        "eq(b.PHANTOON, false, 'Phantoon'); eq(b.RIDLEY, false, 'Ridley')\n"
+        "eq(r.counts[1].text, '5/14', 'tanks'); eq(r.counts[3].text, '7/46', 'missile packs'); eq(r.counts[6].text, '8/16', 'upgrades')");
+
+    // Low energy, and a room neither table knows: the map falls back on the room's map position in RAM.
     poke16(0x09C2, 25);
     poke16(0x079B, 0x1234);
-    CHECK_PACK(pack, "{}", "eq(r.room, 'Room 1234', 'room'); eq(r.energyLow, true, 'energyLow'); eq(r.tanks[1].full, false, 'tank 1')");
+    poke8(0x07A1, 10); poke8(0x07A3, 3);
+    CHECK_PACK(pack, "{}", "eq(r.room, 'Room 1234', 'room'); eq(r.energyLow, true, 'energyLow'); eq(r.tanks[1].full, false, 'tank 1')\n"
+        "eq(r.map.coords, 'X11 Y06', 'coords')");
+
+    // Ceres has no map.
+    poke8(0x079F, 6);
+    CHECK_PACK(pack, "{}", "eq(r.map.has, false, 'no map'); eq(r.map.status, 'NO MAP ON CERES', 'status')");
 }
 
 /* ---- Secret of Mana ----------------------------------------------------------------- */
@@ -176,6 +213,47 @@ static void secret_of_mana(void) {
 
     // A selection past the party (the sprite hasn't joined) shows no page instead of failing.
     CHECK_PACK(pack, "{ page = 'hero', selected = 2 }", "eq(r.detail, nil, 'detail')");
+
+    // Where the party is: the map number, named from the randomizer's map list; a boss arena names the boss.
+    poke16(0x00DC, 287);
+    CHECK_PACK(pack, "{ page = 'party' }", "eq(r.place, 'Dwarf Village', 'place'); eq(r.tabs[1].on, true, 'party tab')");
+    poke16(0x00DC, 260);
+    CHECK_PACK(pack, "{ page = 'party' }", "eq(r.place, 'Boss: Mantis Ant', 'boss')");
+    poke16(0x00DC, 0x5555);
+    CHECK_PACK(pack, "{ page = 'party' }", "eq(r.place, '', 'unknown map')");
+
+    // The boy's gear and action grid; his sword forged once.
+    poke8(0xE1E0, 0x06); poke8(0xE1E1, 0x19); poke8(0xE1E2, 0x2D);   // Steel Cap, Chain Vest, Power Wrist
+    poke8(0xCC55, 1);                                              // sword forged to level 1
+    poke8(0xCC7A, 6);                                              // boy's grid: row 1, column 2
+    CHECK_PACK(pack, "{ page = 'hero', selected = 0 }",
+        "local d = r.detail; eq(d.weapon, 'Broad Sword', 'weapon'); eq(d.gear[1].name, 'Steel Cap', 'head')\n"
+        "eq(d.gear[2].name, 'Chain Vest', 'body'); eq(d.gear[3].name, 'Power Wrist', 'arms')\n"
+        "eq(#d.grid.cells, 16, 'cells'); eq(d.grid.cells[7].on, true, 'cell 6 on'); eq(d.grid.cells[1].on, false, 'cell 0 off')\n"
+        "eq(d.grid.text, 'Holds back, attacks often', 'grid text')");
+
+    // Gear owned: a list per slot ending at 0xFF; the top two bits say who wears it.
+    poke8(0xCC24, 0x06 | 0x40); poke8(0xCC25, 0x02 | 0x80); poke8(0xCC26, 0x03); poke8(0xCC27, 0xFF);
+    poke8(0xCC30, 0xFF);
+    poke8(0xCC3C, 0x2D | 0x40); poke8(0xCC3D, 0xFF);
+    CHECK_PACK(pack, "{ page = 'gear' }",
+        "local h = r.gear[1].items; eq(#h, 3, '#head'); eq(h[1].name, 'Steel Cap', 'h1'); eq(h[1].who, 'Boy', 'h1 who')\n"
+        "eq(h[2].name, 'Hair Ribbon', 'h2'); eq(h[2].who, 'Girl', 'h2 who'); eq(h[3].worn, false, 'h3 spare')\n"
+        "eq(r.gear[2].items[1].name, 'Nothing yet', 'no body armor'); eq(r.gear[3].items[1].name, 'Power Wrist', 'arms')");
+
+    // Weapons: forged level per type (0x3F: not found), and who holds each.
+    for (int i = 0; i < 8; i++) poke8(0xCC54 + i, 0x3F);
+    poke8(0xCC55, 1); poke8(0xCC54, 0);
+    CHECK_PACK(pack, "{ page = 'weapons' }",
+        "local w = r.weapons; eq(#w, 8, '#weapons'); eq(w[2].name, 'Broad Sword', 'sword'); eq(w[2].who, 'Boy', 'sword who')\n"
+        "eq(w[1].name, 'Spiked Knuckle', 'glove'); eq(w[1].who, 'Girl', 'glove who'); eq(w[3].missing, true, 'axe')");
+
+    // Items: count << 5 | id, a list ending at 0xFF; seeds one byte each.
+    poke8(0xCC48, (4 << 5) | 0); poke8(0xCC49, (2 << 5) | 6); poke8(0xCC4A, 0xFF);
+    poke8(0xCF90, 1); poke8(0xCF93, 1);
+    CHECK_PACK(pack, "{ page = 'items' }",
+        "eq(#r.items, 2, '#items'); eq(r.items[1].name, 'Candy', 'candy'); eq(r.items[1].count, 4, 'candies')\n"
+        "eq(r.items[2].name, 'Magic Rope', 'rope'); eq(r.seedText, '2/8', 'seeds'); eq(r.seeds[4].has, true, 'fire seed')");
 }
 
 /* ---- Donkey Kong Country 2 ------------------------------------------------------------ */
