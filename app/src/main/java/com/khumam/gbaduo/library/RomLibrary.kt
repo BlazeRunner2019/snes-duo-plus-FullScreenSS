@@ -35,7 +35,7 @@ data class RomEntry(
 data class LibraryFolder(val uri: Uri, val name: String)
 
 /**
- * Lists `.gba`/`.gb`/`.gbc` files, and `.zip`s holding one, in every user-picked
+ * Lists `.sfc`/`.smc`/`.swc`/`.fig` files, and `.zip`s holding one, in every user-picked
  * folder (each scanned through its subfolders, up to [MAX_DEPTH] deep) via the Storage Access Framework. [list]
  * does blocking I/O: call it off the main thread.
  */
@@ -186,7 +186,7 @@ class RomLibrary(private val context: Context) {
     companion object {
         /** "Game.gba" patched with "Hack.ips" is "Game [Hack].gba". */
         fun patchedName(romFileName: String, patchName: String): String {
-            val ext = romFileName.substringAfterLast('.', "gba")
+            val ext = romFileName.substringAfterLast('.', "sfc")
             val game = romFileName.substringBeforeLast('.')
             val patch = patchName.substringBeforeLast('.')
             return "$game [$patch].$ext".replace(Regex("[\\\\/:*?\"<>|]"), "_")

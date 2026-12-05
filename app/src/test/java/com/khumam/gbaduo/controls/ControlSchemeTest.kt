@@ -9,8 +9,8 @@ import android.view.KeyEvent.KEYCODE_BUTTON_R1
 import android.view.KeyEvent.KEYCODE_BUTTON_R2
 import android.view.KeyEvent.KEYCODE_BUTTON_SELECT
 import android.view.KeyEvent.KEYCODE_BUTTON_START
-import android.view.KeyEvent.KEYCODE_BUTTON_X
-import android.view.KeyEvent.KEYCODE_BUTTON_Y
+import android.view.KeyEvent.KEYCODE_BUTTON_C
+import android.view.KeyEvent.KEYCODE_BUTTON_Z
 import com.khumam.gbaduo.emu.GbaKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -36,8 +36,8 @@ class ControlSchemeTest {
 
     @Test
     fun assignFreeKey() {
-        val change = default.assignButton(GbaKeys.A, KEYCODE_BUTTON_X) as Change.Done
-        assertEquals(KEYCODE_BUTTON_X, change.scheme.buttons[GbaKeys.A])
+        val change = default.assignButton(GbaKeys.A, KEYCODE_BUTTON_C) as Change.Done
+        assertEquals(KEYCODE_BUTTON_C, change.scheme.buttons[GbaKeys.A])
         assertNull(change.moved)
     }
 
@@ -66,7 +66,7 @@ class ControlSchemeTest {
     @Test
     fun hotkeyOnlyActionsNeedAHotkeyButton() {
         for (action in HotkeyAction.values().filter { it.hotkeyOnly }) {
-            assertEquals(Change.Refused(Refusal.NEEDS_HOTKEY_BUTTON), default.assignAction(action, Binding.Single(KEYCODE_BUTTON_X)))
+            assertEquals(Change.Refused(Refusal.NEEDS_HOTKEY_BUTTON), default.assignAction(action, Binding.Single(KEYCODE_BUTTON_C)))
         }
     }
 
@@ -136,8 +136,8 @@ class ControlSchemeTest {
 
     @Test
     fun resetButtonsDropsCollidingAction() {
-        var s = default.assignAction(HotkeyAction.COMPANION, Binding.Single(KEYCODE_BUTTON_X)).scheme()
-        s = s.assignButton(GbaKeys.A, KEYCODE_BUTTON_Y).scheme()
+        var s = default.assignAction(HotkeyAction.COMPANION, Binding.Single(KEYCODE_BUTTON_C)).scheme()
+        s = s.assignButton(GbaKeys.A, KEYCODE_BUTTON_Z).scheme()
         s = s.assignAction(HotkeyAction.COMPANION, Binding.Single(KEYCODE_BUTTON_A)).scheme()
         val reset = s.withDefaultButtons()
         assertEquals(KEYCODE_BUTTON_A, reset.buttons[GbaKeys.A])

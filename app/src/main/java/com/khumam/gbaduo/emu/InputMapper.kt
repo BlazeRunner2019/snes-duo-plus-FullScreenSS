@@ -37,7 +37,7 @@ class InputMapper(private val scheme: ControlScheme = ControlScheme.DEFAULT) {
     /** `GbaKeys` bits held on the on-screen touch controller; added to the buttons' own. */
     @Volatile var touchKeys = 0
         // Screen labels are logical GBA buttons; physical controller remapping never changes them.
-        set(value) { field = value and 0x3ff }
+        set(value) { field = value and GbaKeys.ALL }
 
     @Volatile private var ffHeld = false
     @Volatile private var ffToggled = false

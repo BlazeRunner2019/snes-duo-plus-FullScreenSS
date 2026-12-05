@@ -33,7 +33,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = if (singleScreen) "com.khumam.gbaduo.plus.ss" else "com.khumam.gbaduo.plus"
+        applicationId = if (singleScreen) "com.khumam.snesduo.plus.ss" else "com.khumam.snesduo.plus"
         minSdk = 30
         targetSdk = 35
         // Workflow builds count up within a version, so each one installs as an update over the last.
@@ -114,7 +114,26 @@ android {
     }
 }
 
+// Robolectric's Android jars come through Gradle (cached, retried) instead of its own one-shot download
+// from Maven Central, which fails whole CI runs whenever that download hiccups. Tests run it offline.
+// One configuration per Android version: in one, Gradle would keep only the newest of the two.
+val robolectricAndroid14: Configuration by configurations.creating
+val robolectricAndroid15: Configuration by configurations.creating
+val robolectricJars = layout.buildDirectory.dir("robolectric-jars")
+val copyRobolectricJars by tasks.registering(Copy::class) {
+    from(robolectricAndroid14, robolectricAndroid15)
+    into(robolectricJars)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(copyRobolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
+}
+
 dependencies {
+    // Robolectric 4.14.1's instrumented Android 14 (tests' @Config(sdk = [34])) and 15 (targetSdk) jars.
+    robolectricAndroid14("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") { isTransitive = false }
+    robolectricAndroid15("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7") { isTransitive = false }
     implementation("androidx.documentfile:documentfile:1.0.1")
     // .7z ROM archives (RomArchive); xz is its LZMA/LZMA2 codec.
     implementation("org.apache.commons:commons-compress:1.27.1")

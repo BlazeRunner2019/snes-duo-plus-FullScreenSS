@@ -5,7 +5,7 @@ GBA Duo Plus is a modified distribution of **GBA Duo**, by khumam and contributo
 | Component/material | Location | Origin/license |
 |---|---|---|
 | Original GBA Duo application, companion engine, artwork/examples | Inherited source, `art/`, `docs-packs/` | [khumam/gba-duo](https://github.com/khumam/gba-duo), GPL v3; original notices retained |
-| mGBA core | `engine/mgba` submodule | Vicki Pfau/endrift and contributors; [MPL-2.0](https://github.com/mgba-emu/mgba/blob/26b7884bc25a5933960f3cdcd98bac1ae14d42e2/LICENSE) and bundled file-specific notices |
+| snes9x libretro core | `engine/snes9x` submodule (libretro/snes9x), built as the separate `libsnes9x_libretro.so` and loaded at run time | The Snes9x team and contributors; [Snes9x license](https://github.com/libretro/snes9x/blob/204ea1c0b851f960cbf223075eb1c25641cb483c/LICENSE) (free for non-commercial use, source available) |
 | Lua 5.4.7 | `engine/lua/` | Lua.org, PUC-Rio; MIT text in `engine/lua/src/lua.h` and documentation |
 | rcheevos | Vendored `engine/rcheevos` | RetroAchievements.org/contributors; [MIT](https://github.com/RetroAchievements/rcheevos/blob/1433173220a7eaede6a9ed7a18e94117be1821e0/LICENSE) |
 | RetroAchievements mark | `plus/src/main/res/drawable-nodpi/retroachievements_mark.webp` | [RAWeb original asset](https://github.com/RetroAchievements/RAWeb/blob/master/public/assets/images/favicon.webp); [RAWeb GPL v3](https://github.com/RetroAchievements/RAWeb/blob/master/LICENSE); branding rights retained by its owner |
@@ -16,7 +16,7 @@ GBA Duo Plus is a modified distribution of **GBA Duo**, by khumam and contributo
 | IBM Plex Mono / Silkscreen fonts | `app/src/main/res/font/`, `app/src/main/assets/licenses/` | IBM / Silkscreen Project Authors; SIL Open Font License, inherited from upstream 0.1.7 |
 | AndroidX, Jetpack Compose, Material Components, Kotlin runtime | Gradle dependency declarations | Apache-2.0, with each dependency's original metadata/notices |
 
-The Libretro shader revision and individual upstream paths are recorded in [CREDITS](CREDITS.md) and [SHADERS](docs/SHADERS.md). Full shader permission/copyright text remains in the distributed source files. mGBA and rcheevos licenses are available after the documented recursive checkout; mGBA is a pinned Git submodule, and rcheevos 12.5.0 is vendored from official GBA Duo 0.1.7.
+The Libretro shader revision and individual upstream paths are recorded in [CREDITS](CREDITS.md) and [SHADERS](docs/SHADERS.md). Full shader permission/copyright text remains in the distributed source files. The snes9x and rcheevos licenses are available after the documented recursive checkout; snes9x is a pinned Git submodule, and rcheevos 12.5.0 is vendored from official GBA Duo 0.1.7.
 
 The vendored Lua copyright notice is **Copyright (C) 1994-2024 Lua.org, PUC-Rio**. Its permission and disclaimer must remain with redistributions. Additional third-party code within native submodules retains its own notices; do not strip those directories' license files when redistributing corresponding source.
 

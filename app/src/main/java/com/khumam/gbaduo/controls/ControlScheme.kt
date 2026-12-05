@@ -27,7 +27,7 @@ sealed interface Binding {
 
 /** The `GbaKeys` bits in the order the Button mapping page lists them. */
 val GAME_BUTTONS: List<Int> = listOf(
-    GbaKeys.A, GbaKeys.B, GbaKeys.L, GbaKeys.R, GbaKeys.START, GbaKeys.SELECT,
+    GbaKeys.A, GbaKeys.B, GbaKeys.X, GbaKeys.Y, GbaKeys.L, GbaKeys.R, GbaKeys.START, GbaKeys.SELECT,
     GbaKeys.UP, GbaKeys.DOWN, GbaKeys.LEFT, GbaKeys.RIGHT,
 )
 
@@ -163,6 +163,8 @@ data class ControlScheme(
             buttons = mapOf(
                 GbaKeys.A to KeyEvent.KEYCODE_BUTTON_A,
                 GbaKeys.B to KeyEvent.KEYCODE_BUTTON_B,
+                GbaKeys.X to KeyEvent.KEYCODE_BUTTON_X,
+                GbaKeys.Y to KeyEvent.KEYCODE_BUTTON_Y,
                 GbaKeys.L to KeyEvent.KEYCODE_BUTTON_L1,
                 GbaKeys.R to KeyEvent.KEYCODE_BUTTON_R1,
                 GbaKeys.START to KeyEvent.KEYCODE_BUTTON_START,

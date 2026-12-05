@@ -3,10 +3,14 @@ package com.khumam.gbaduo.emu
 import java.nio.ByteBuffer
 
 /**
- * Thin JNI wrapper around the native mGBA core (GBA, GB and GBC; the platform is
- * detected from the ROM). One loaded ROM at a time (process-global).
+ * Thin JNI wrapper around the native SNES core (snes9x, driven through libretro by core.c).
+ * One loaded ROM at a time (process-global).
  */
 object NativeCore {
+    /** The picture [videoBuffer] holds: a SNES frame (hi-res and interlaced frames are blended down to it). */
+    const val FRAME_WIDTH = 256
+    const val FRAME_HEIGHT = 224
+
     init {
         System.loadLibrary("gbaduo")
     }
@@ -16,8 +20,11 @@ object NativeCore {
     /** Loads [rom] bytes and attaches/creates SRAM at [savePath]. False on failure (bad ROM). */
     external fun load(rom: ByteArray, savePath: String): Boolean
 
-    /** Runs one frame with the given key bitmask (see [GbaKeys]; GB/GBC ignore L and R). */
+    /** Runs one frame with the given key bitmask (see [GbaKeys]: the SNES pad, X and Y included). */
     external fun runFrame(keys: Int)
+
+    /** The loaded game's frames a second: 60.0988 for NTSC, 50.007 for PAL; 0 without a game. */
+    external fun frameRate(): Double
 
     /** Direct RGBA8888 buffer, [videoWidth] x [videoHeight], valid until the next [unload]. */
     external fun videoBuffer(): ByteBuffer?
@@ -166,4 +173,10 @@ object GbaKeys {
     const val DOWN = 1 shl 7
     const val R = 1 shl 8
     const val L = 1 shl 9
+    // SNES only: the two buttons the GBA doesn't have.
+    const val X = 1 shl 10
+    const val Y = 1 shl 11
+
+    /** Every button bit. */
+    const val ALL = 0xfff
 }

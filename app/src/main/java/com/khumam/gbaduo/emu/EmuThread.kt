@@ -55,7 +55,8 @@ class EmuThread(
     @Volatile var rewinding = false
         private set
 
-    private val frameNanos = (1_000_000_000.0 / 59.7275).toLong()
+    /** One emulated frame's time; set from the game's own rate (NTSC or PAL) once it is loaded. */
+    private var frameNanos = (1_000_000_000.0 / 60.0988).toLong()
 
     /** Only until the core has its own copy: a whole ROM (up to 32 MB) shouldn't be held twice. */
     @Volatile private var romBytes: ByteArray? = romBytes
@@ -220,7 +221,8 @@ class EmuThread(
         RetroAchievements.gameStarted()
 
         // Cache the platform before Wide view changes the GBA output width.
-        debugPlatform = if (NativeCore.videoWidth() == WideView.FRAME_WIDTH) "gba" else "gb"
+        NativeCore.frameRate().takeIf { it in 30.0..120.0 }?.let { frameNanos = (1_000_000_000.0 / it).toLong() }
+        debugPlatform = "snes"
         debugGameCode = NativeCore.gameCode().removePrefix("AGB-")
         debugCrc = "%08X".format(NativeCore.crc32())
         val romCrc = NativeCore.crc32()
@@ -702,7 +704,7 @@ class EmuThread(
         /** game.lua errors are logged at most this often (5 seconds). */
         const val GAME_ERROR_LOG_FRAMES = 300
 
-        const val GBA_FRAME_WIDTH = 240
-        const val GBA_FRAME_HEIGHT = 160
+        const val GBA_FRAME_WIDTH = NativeCore.FRAME_WIDTH
+        const val GBA_FRAME_HEIGHT = NativeCore.FRAME_HEIGHT
     }
 }

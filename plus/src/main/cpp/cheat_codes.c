@@ -78,3 +78,26 @@ int plus_cheat_split(const char* code, bool gba, plus_cheat_emit emit, void* use
 #undef EMIT
     return emitted;
 }
+
+/*
+ * One SNES code line as snes9x reads it (S9xTextToCheat): a Game Genie code "XXXX-XXXX",
+ * a Pro Action Replay code "AAAAAAVV", or a raw "address:value" / "address=value" /
+ * "address=compare?value" / "address/value" / "address/compare/value" line. Like snes9x,
+ * a line whose address comes out 0 is refused.
+ */
+bool plus_snes_cheat_valid(const char* line) {
+    if (!line) return false;
+    size_t n = strlen(line);
+    if (n == 9 && line[4] == '-' && all_hex(line, 4) && all_hex(line + 5, 4)) return true; /* Game Genie */
+    if (n == 8 && all_hex(line, 8)) return true;                                           /* Pro Action Replay */
+    unsigned address = 0, a = 0, b = 0;
+    char extra;
+    if (sscanf(line, "%x = %x ? %x%c", &address, &a, &b, &extra) == 3 ||
+        sscanf(line, "%x = %x%c", &address, &a, &extra) == 2 ||
+        sscanf(line, "%x / %x / %x%c", &address, &a, &b, &extra) == 3 ||
+        sscanf(line, "%x : %x%c", &address, &a, &extra) == 2 ||
+        sscanf(line, "%x / %x%c", &address, &a, &extra) == 2) {
+        return address != 0;
+    }
+    return false;
+}

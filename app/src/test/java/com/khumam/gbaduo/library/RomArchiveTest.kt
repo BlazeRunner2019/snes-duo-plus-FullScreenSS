@@ -51,11 +51,11 @@ class RomArchiveTest {
     @Test
     fun extractsTheRomInsideA7z() {
         val rom = gbaRom("AMTE")
-        val archive = sevenZ("readme.txt" to "hi".toByteArray(), "Metroid Fusion.gba" to rom)
+        val archive = sevenZ("readme.txt" to "hi".toByteArray(), "Metroid Fusion.sfc" to rom)
 
         val extracted = RomArchive.readRom("Metroid Fusion.7z", ByteArrayInputStream(archive))!!
 
-        assertEquals("Metroid Fusion.gba", extracted.fileName)
+        assertEquals("Metroid Fusion.sfc", extracted.fileName)
         assertArrayEquals(rom, extracted.bytes)
         assertEquals(RomIndex.crc32Of(rom), RomArchive.crc32("Metroid Fusion.7z", ByteArrayInputStream(archive)))
         assertEquals(RomHeader.SIZE, RomArchive.readHeader("Metroid Fusion.7z", ByteArrayInputStream(archive))!!.bytes.size.coerceAtMost(RomHeader.SIZE))
@@ -71,32 +71,32 @@ class RomArchiveTest {
     fun listsZipsAlongsideRoms() {
         assertTrue(RomArchive.isLibraryFileName("game.zip"))
         assertTrue(RomArchive.isLibraryFileName("GAME.ZIP"))
-        assertTrue(RomArchive.isLibraryFileName("game.gba"))
-        assertTrue(RomArchive.isLibraryFileName("game.gbc"))
+        assertTrue(RomArchive.isLibraryFileName("game.sfc"))
+        assertTrue(RomArchive.isLibraryFileName("game.smc"))
         assertTrue(RomArchive.isLibraryFileName("game.7z"))
         assertTrue(RomArchive.isLibraryFileName("GAME.7Z"))
         assertFalse(RomArchive.isLibraryFileName("game.rar"))
         assertFalse(RomArchive.isLibraryFileName("notes.txt"))
         assertTrue(RomArchive.isArchiveName("game.zip"))
-        assertFalse(RomArchive.isArchiveName("game.gba"))
+        assertFalse(RomArchive.isArchiveName("game.sfc"))
     }
 
     @Test
     fun skipsMacMetadataFilesNextToRoms() {
         // macOS leaves a 4 KB "._name" AppleDouble file beside each file it copies to FAT/exFAT cards.
         assertFalse(RomArchive.isLibraryFileName("._Metroid Fusion (USA).zip"))
-        assertFalse(RomArchive.isLibraryFileName("._Pokemon - Emerald Version (USA, Europe).gba"))
+        assertFalse(RomArchive.isLibraryFileName("._Pokemon - Emerald Version (USA, Europe).sfc"))
         assertTrue(RomArchive.isLibraryFileName("Metroid Fusion (USA).zip"))
     }
 
     @Test
     fun extractsTheRomInsideAZip() {
         val rom = gbaRom("AMTE")
-        val archive = zip("readme.txt" to "hi".toByteArray(), "Metroid Fusion.gba" to rom)
+        val archive = zip("readme.txt" to "hi".toByteArray(), "Metroid Fusion.sfc" to rom)
 
         val extracted = RomArchive.readRom("Metroid Fusion.zip", ByteArrayInputStream(archive))!!
 
-        assertEquals("Metroid Fusion.gba", extracted.fileName)
+        assertEquals("Metroid Fusion.sfc", extracted.fileName)
         assertArrayEquals(rom, extracted.bytes)
         // Same bytes, so the same CRC32 (and saves, game folder, pack match) as the bare ROM.
         assertEquals(RomIndex.crc32Of(rom), RomIndex.crc32Of(extracted.bytes))
@@ -106,28 +106,28 @@ class RomArchiveTest {
     fun skipsMacResourceForksAndFolders() {
         val rom = gbaRom("BPRE")
         val archive = zip(
-            "__MACOSX/FireRed/._FireRed.gba" to ByteArray(0x200),
+            "__MACOSX/FireRed/._FireRed.sfc" to ByteArray(0x200),
             "FireRed/" to ByteArray(0),
-            "FireRed/._FireRed.gba" to ByteArray(0x200),
-            "FireRed/FireRed.gba" to rom,
+            "FireRed/._FireRed.sfc" to ByteArray(0x200),
+            "FireRed/FireRed.sfc" to rom,
         )
 
         val extracted = RomArchive.readRom("FireRed.zip", ByteArrayInputStream(archive))!!
 
-        assertEquals("FireRed.gba", extracted.fileName)
+        assertEquals("FireRed.sfc", extracted.fileName)
         assertArrayEquals(rom, extracted.bytes)
     }
 
     @Test
     fun readsJustTheHeaderOfTheRomInsideAZip() {
         val rom = gbaRom("BZME")
-        val archive = zip("minish.gba" to rom)
+        val archive = zip("minish.sfc" to rom)
 
         val header = RomArchive.readHeader("minish.zip", ByteArrayInputStream(archive))!!
 
-        assertEquals("minish.gba", header.fileName)
+        assertEquals("minish.sfc", header.fileName)
         assertEquals(RomHeader.SIZE, header.bytes.size)
-        assertEquals("BZME", RomHeader.parse(header.fileName, header.bytes).gameCode)
+        assertEquals("BZME", String(header.bytes, 0xAC, 4, Charsets.US_ASCII))
     }
 
     /** STORED entries carry their size in the local header, like most zips made by zip tools. */
@@ -150,7 +150,7 @@ class RomArchiveTest {
     fun readsARomWhoseSizeTheZipRecords() {
         val rom = gbaRom("AMTE")
 
-        val extracted = RomArchive.readRom("fusion.zip", ByteArrayInputStream(storedZip("fusion.gba", rom)))!!
+        val extracted = RomArchive.readRom("fusion.zip", ByteArrayInputStream(storedZip("fusion.sfc", rom)))!!
 
         assertArrayEquals(rom, extracted.bytes)
     }
@@ -191,20 +191,20 @@ class RomArchiveTest {
     fun bareRomsPassStraightThrough() {
         val rom = gbaRom("BPEE")
 
-        val extracted = RomArchive.readRom("emerald.gba", ByteArrayInputStream(rom))!!
-        val header = RomArchive.readHeader("emerald.gba", ByteArrayInputStream(rom))!!
+        val extracted = RomArchive.readRom("emerald.sfc", ByteArrayInputStream(rom))!!
+        val header = RomArchive.readHeader("emerald.sfc", ByteArrayInputStream(rom))!!
 
-        assertEquals("emerald.gba", extracted.fileName)
+        assertEquals("emerald.sfc", extracted.fileName)
         assertArrayEquals(rom, extracted.bytes)
-        assertEquals("BPEE", RomHeader.parse(header.fileName, header.bytes).gameCode)
+        assertEquals("BPEE", String(header.bytes, 0xAC, 4, Charsets.US_ASCII))
     }
 
     @Test
     fun crcOfAZipIsTheRomsNotTheArchives() {
         val rom = gbaRom("AMTE")
-        val archive = zip("fusion.gba" to rom)
+        val archive = zip("fusion.sfc" to rom)
 
         assertEquals(RomIndex.crc32Of(rom), RomArchive.crc32("fusion.zip", ByteArrayInputStream(archive)))
-        assertEquals(RomIndex.crc32Of(rom), RomArchive.crc32("fusion.gba", ByteArrayInputStream(rom)))
+        assertEquals(RomIndex.crc32Of(rom), RomArchive.crc32("fusion.sfc", ByteArrayInputStream(rom)))
     }
 }

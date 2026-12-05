@@ -19,10 +19,10 @@ object TouchControlsSettings {
 }
 
 /**
- * Where the on-screen GBA buttons sit on a landscape screen of [width] × [height] px, and
+ * Where the on-screen SNES buttons sit on a landscape screen of [width] × [height] px, and
  * which `GbaKeys` bits a touch at a point presses. Pure (no Android types), so it is unit tested.
  *
- * D-pad bottom-left, A and B bottom-right (A higher, as on the GBA), L and R in the top
+ * D-pad bottom-left, A, B, X and Y bottom-right (the SNES diamond), L and R in the top
  * corners, Select and Start along the bottom middle, and a small menu button under L.
  * [density] is px per dp.
  */
@@ -46,8 +46,15 @@ class TouchLayout(val width: Float, val height: Float, density: Float) {
     val dpadX = margin + dpadR
     val dpadY = height - margin - dpadR
 
-    val a = Round(GbaKeys.A, "A", width - margin - r, dpadY - r * 0.75f, r)
-    val b = Round(GbaKeys.B, "B", width - margin - r * 3.4f, dpadY + r * 0.75f, r)
+    // The SNES diamond: X on top, A right, B bottom, Y left.
+    private val faceR = r * 0.82f
+    private val faceStep = r * 1.3f
+    private val faceX = width - margin - faceStep - faceR
+    val a = Round(GbaKeys.A, "A", faceX + faceStep, dpadY, faceR)
+    val b = Round(GbaKeys.B, "B", faceX, dpadY + faceStep, faceR)
+    val xButton = Round(GbaKeys.X, "X", faceX, dpadY - faceStep, faceR)
+    val yButton = Round(GbaKeys.Y, "Y", faceX - faceStep, dpadY, faceR)
+    private val face = listOf(a, b, xButton, yButton)
     val menu = Round(MENU, "≡", margin + r * 0.7f, margin + r * 1.5f + r * 0.6f + 12f * density, r * 0.6f)
 
     private val shoulderW = r * 3.4f
@@ -62,15 +69,14 @@ class TouchLayout(val width: Float, val height: Float, density: Float) {
     val select = Pill(GbaKeys.SELECT, "SELECT", width / 2 - smallGap / 2 - smallW, smallBottom - smallH, width / 2 - smallGap / 2, smallBottom)
     val start = Pill(GbaKeys.START, "START", width / 2 + smallGap / 2, smallBottom - smallH, width / 2 + smallGap / 2 + smallW, smallBottom)
 
-    val rounds = listOf(a, b, menu)
+    val rounds = listOf(a, b, xButton, yButton, menu)
     val pills = listOf(l, rShoulder, select, start)
 
     /** The bits a finger at ([x], [y]) presses, including [MENU]; 0 for empty space. */
     fun hit(x: Float, y: Float): Int {
         dpad(x, y).let { if (it != 0) return it }
-        val onA = hypot(x - a.cx, y - a.cy) <= a.r * ROUND_SLOP
-        val onB = hypot(x - b.cx, y - b.cy) <= b.r * ROUND_SLOP
-        if (onA || onB) return (if (onA) a.bits else 0) or (if (onB) b.bits else 0)
+        val onFace = face.fold(0) { bits, button -> if (hypot(x - button.cx, y - button.cy) <= button.r * ROUND_SLOP) bits or button.bits else bits }
+        if (onFace != 0) return onFace
         if (hypot(x - menu.cx, y - menu.cy) <= menu.r * ROUND_SLOP) return MENU
         val pad = r * 0.3f
         for (p in pills) {

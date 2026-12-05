@@ -4,6 +4,7 @@ enum class Platform(val id: String, val label: String) {
     GBA("gba", "GBA"),
     GB("gb", "GB"),
     GBC("gbc", "GBC"),
+    SNES("snes", "SNES"),
     ;
 
     companion object {
@@ -22,7 +23,8 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
         /** Enough bytes to cover both the GBA header (0x00–0xBF) and the GB header (0x100–0x14F). */
         const val SIZE = 0x150
 
-        private val EXTENSIONS = setOf("gba", "gb", "gbc")
+        /** SNES ROMs: headerless (.sfc) or with a copier header (.smc, .swc, .fig). The only kind this core runs. */
+        private val EXTENSIONS = setOf("sfc", "smc", "swc", "fig")
 
         /** First 4 bytes of the Nintendo logo every GB/GBC cartridge carries at 0x104. */
         private val GB_LOGO_START = byteArrayOf(0xCE.toByte(), 0xED.toByte(), 0x66, 0x66)
@@ -32,6 +34,10 @@ data class RomHeader(val platform: Platform, val title: String, val gameCode: St
         fun isRomFileName(name: String): Boolean = extensionOf(name) in EXTENSIONS
 
         fun parse(fileName: String, header: ByteArray): RomHeader {
+            // A SNES header sits 32 KB or 64 KB in, past what the library reads: the file name gives the title.
+            if (extensionOf(fileName) in EXTENSIONS) {
+                return RomHeader(Platform.SNES, fileName.substringBeforeLast('.').ifBlank { fileName }, "")
+            }
             val platform = detectPlatform(fileName, header)
             return if (platform == Platform.GBA) parseGba(fileName, header) else parseGb(fileName, header, platform)
         }

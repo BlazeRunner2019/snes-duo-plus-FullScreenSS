@@ -14,7 +14,7 @@ object ControlSchemeJson {
     private const val PROFILE = "builtin"
 
     private val BUTTON_NAMES = linkedMapOf(
-        GbaKeys.A to "A", GbaKeys.B to "B", GbaKeys.L to "L", GbaKeys.R to "R",
+        GbaKeys.A to "A", GbaKeys.B to "B", GbaKeys.X to "X", GbaKeys.Y to "Y", GbaKeys.L to "L", GbaKeys.R to "R",
         GbaKeys.START to "START", GbaKeys.SELECT to "SELECT",
         GbaKeys.UP to "UP", GbaKeys.DOWN to "DOWN", GbaKeys.LEFT to "LEFT", GbaKeys.RIGHT to "RIGHT",
     )

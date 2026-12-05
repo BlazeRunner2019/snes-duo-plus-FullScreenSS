@@ -1,73 +1,69 @@
 #include <jni.h>
 #include <stdbool.h>
-
-#include <mgba/core/cheats.h>
-#include <mgba/core/core.h>
+#include <string.h>
 
 #include "cheat_codes.h"
+#include "core_api.h"
 
-/* The running core, from core.c; NULL when no game is loaded. */
-extern struct mCore* gbaduo_active_core(void);
+/* snes9x's libretro cheat call copies a code into 256 bytes. */
+#define MAX_CODE 255
 
-/* Takes every cheat out of the core, undoing any ROM patches first. */
-static void clear_all(struct mCheatDevice* device) {
-    while (mCheatSetsSize(&device->cheats)) {
-        struct mCheatSet* set = *mCheatSetsGetPointer(&device->cheats, mCheatSetsSize(&device->cheats) - 1);
-        set->enabled = false;
-        mCheatRefresh(device, set); /* disabled: puts patched ROM bytes back */
-        mCheatRemoveSet(device, set);
-        mCheatSetDeinit(set);
-    }
-}
-
-struct add_ctx {
-    struct mCheatSet* set;
+struct join_ctx {
+    char text[MAX_CODE + 1];
+    size_t length;
     bool ok;
 };
 
+/* Each line of a code, checked, joined with '+' the way snes9x's libretro cheat call splits them again. */
 static bool add_line(void* user, const char* line) {
-    struct add_ctx* ctx = user;
-    if (!mCheatAddLine(ctx->set, line, 0)) ctx->ok = false; /* 0: let mGBA tell the code type */
+    struct join_ctx* ctx = user;
+    if (!plus_snes_cheat_valid(line)) ctx->ok = false;
+    size_t n = strlen(line);
+    size_t need = n + (ctx->length ? 1 : 0);
+    if (ctx->length + need > MAX_CODE) {
+        ctx->ok = false;
+        return false;
+    }
+    if (ctx->length) ctx->text[ctx->length++] = '+';
+    memcpy(ctx->text + ctx->length, line, n);
+    ctx->length += n;
+    ctx->text[ctx->length] = '\0';
     return true;
 }
 
 /*
  * Replaces the core's cheats with [codes] (RetroArch .cht codes of the cheats that are on),
- * in the order given. Like RetroArch's mGBA core, they go into one set, so a master code
- * listed first still decrypts the codes after it. Returns, per code, whether mGBA took
- * every line of it; null when no game is loaded. Emu thread only, between frames.
+ * in the order given. A code goes in only when snes9x can read every line of it. Returns,
+ * per code, whether it went in; null when no game is loaded. Emu thread only, between frames.
  */
 JNIEXPORT jbooleanArray JNICALL
 Java_com_khumam_gbaduo_cheats_CheatNative_apply(JNIEnv* env, jobject thiz, jobjectArray codes) {
-    struct mCore* core = gbaduo_active_core();
-    if (!core || !core->cheatDevice) return NULL;
-    struct mCheatDevice* device = core->cheatDevice(core);
-    if (!device) return NULL;
-    clear_all(device);
+    if (!gbaduo_core_loaded()) return NULL;
+    gbaduo_cheats_reset();
 
     jsize count = codes ? (*env)->GetArrayLength(env, codes) : 0;
     jbooleanArray results = (*env)->NewBooleanArray(env, count);
     if (!results || count == 0) return results;
 
-    struct mCheatSet* set = device->createSet(device, NULL);
-    if (!set) return results;
-    bool gba = core->platform(core) == mPLATFORM_GBA;
+    unsigned index = 0;
     for (jsize i = 0; i < count; ++i) {
         jstring code = (jstring) (*env)->GetObjectArrayElement(env, codes, i);
         jboolean ok = JNI_FALSE;
         if (code) {
             const char* chars = (*env)->GetStringUTFChars(env, code, NULL);
             if (chars) {
-                struct add_ctx ctx = { set, true };
-                int lines = plus_cheat_split(chars, gba, add_line, &ctx);
-                ok = (ctx.ok && lines > 0) ? JNI_TRUE : JNI_FALSE;
+                struct join_ctx ctx = { .length = 0, .ok = true };
+                ctx.text[0] = '\0';
+                int lines = plus_cheat_split(chars, false, add_line, &ctx);
+                if (ctx.ok && lines > 0) {
+                    gbaduo_cheat_set(index++, true, ctx.text);
+                    ok = JNI_TRUE;
+                }
                 (*env)->ReleaseStringUTFChars(env, code, chars);
             }
             (*env)->DeleteLocalRef(env, code);
         }
         (*env)->SetBooleanArrayRegion(env, results, i, 1, &ok);
     }
-    mCheatAddSet(device, set);
-    if (set->refresh) set->refresh(set, device);
     return results;
 }

@@ -1,3 +1,16 @@
+# SNES Duo Plus SS Full
+
+**The SNES edition of GBA Duo Plus SS Full.** The app shell (library, full-screen and borderless
+layouts, menus, hotkey combos, rewind, `.cht` cheats, RetroAchievements with unlock sound and popup
+settings, and the in-app updater) is unchanged; the emulator core is [snes9x](https://github.com/libretro/snes9x),
+driven through the libretro API (`app/src/main/cpp/core.c`). ROMs: `.sfc`, `.smc`, `.swc`, `.fig`,
+or a `.zip` holding one. Companion packs are GBA-only for now; SNES packs come game by game.
+
+Builds from `main` are signed with the `SS_KEYSTORE_B64` secret and published as GitHub Releases
+(`SNES-Duo-Plus-SS-Full.apk`), which Settings > About > Check for updates installs.
+
+---
+
 # GBA Duo Plus
 
 **A community fork of [GBA Duo](https://github.com/khumam/gba-duo), created by [khumam](https://github.com/khumam).**

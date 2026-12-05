@@ -48,6 +48,7 @@ import com.khumam.gbaduo.emu.ColorSettings
 import com.khumam.gbaduo.emu.EmuThread
 import com.khumam.gbaduo.emu.GameView
 import com.khumam.gbaduo.emu.InputMapper
+import com.khumam.gbaduo.emu.NativeCore
 import com.khumam.gbaduo.emu.PerfOverlaySettings
 import com.khumam.gbaduo.emu.ScaleSettings
 import com.khumam.gbaduo.emu.ShaderChoice
@@ -220,8 +221,7 @@ class PlayerActivity : Activity() {
         RetroAchievements.init(this)
         achievementPopups = AchievementPopups(findViewById(android.R.id.content) as android.widget.FrameLayout) { singleScreen?.gameScreenBounds() }
             .also { it.attach() }
-        singleScreen?.setGameSize(if (header.platform == Platform.GBA) 240 else 160,
-            if (header.platform == Platform.GBA) 160 else 144)
+        singleScreen?.setGameSize(NativeCore.FRAME_WIDTH, NativeCore.FRAME_HEIGHT)
         val ambientOn = storage.settings.getString(GameSettingsKeys.AMBIENT) == GameSettingsKeys.AMBIENT_ON
         gameView.setAmbient(ambientOn)
         emu = EmuThread(rom.bytes, storage.saveFile.absolutePath, gameView, audioOut, input)

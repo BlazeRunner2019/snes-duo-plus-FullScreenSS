@@ -1,3 +1,3 @@
-[submodule "engine/mgba"]
-	path = engine/mgba
-	url = https://github.com/mgba-emu/mgba.git
+[submodule "engine/snes9x"]
+	path = engine/snes9x
+	url = https://github.com/libretro/snes9x.git
