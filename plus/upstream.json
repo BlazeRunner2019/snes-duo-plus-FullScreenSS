@@ -10,7 +10,7 @@
     "app/src/main/AndroidManifest.xml": "Plus branding, launcher identity, private feature Activities, SS immersive Application and edition-specific player orientation; install permission and FileProvider for the fork updater",
     "app/src/main/cpp/CMakeLists.txt": "Native RA integration and Plus-owned read-only Studio inspection source wiring; Plus rewind history sources; Plus cheat sources; SNES edition: snes9x libretro core in place of mGBA",
     "app/src/main/cpp/achievements.c": "Official RA client extensions: encrypted credentials, list, state sidecars and popup fixes; SNES edition: snes9x libretro core in place of mGBA",
-    "app/src/main/cpp/core.c": "Frame-scoped cursor request JNI and RA native progress extension integration; SNES edition: snes9x libretro core in place of mGBA",
+    "app/src/main/cpp/core.c": "Frame-scoped cursor request JNI and RA native progress extension integration; SNES edition: snes9x libretro core in place of mGBA; SNES hi-res (512 wide) and interlaced (448 tall) frames kept at full size instead of blended down",
     "app/src/main/cpp/script.c": "Tap-scoped companion cursor/button requests, bounded input JNI and RA native progress extension integration",
     "app/src/main/cpp/script.h": "Companion cursor/button request ABI and RA native progress extension integration",
     "app/src/main/java/com/khumam/gbaduo/companion/PackManifest.kt": "Optional versioned pack-owned cursor navigation contract with exact-ROM validation",
@@ -27,7 +27,7 @@
     "app/src/main/java/com/khumam/gbaduo/companion/ui/CompanionScreen.kt": "Retained snapshots, indexed styles, raster-grid and aspect-fit renderer integration",
     "app/src/main/java/com/khumam/gbaduo/companion/ui/CssLayout.kt": "Retained snapshots, indexed styles, raster-grid and aspect-fit renderer integration",
     "app/src/main/java/com/khumam/gbaduo/emu/EmuThread.kt": "Serialize native ownership and cancellation; preserve Plus input, retained snapshots, Studio and RA while adopting official Wide/game hooks; record and step back through the Plus rewind history while the rewind button is held; hand quick-menu cheats to the core between frames",
-    "app/src/main/java/com/khumam/gbaduo/emu/GameView.kt": "Route Plus GLES3 shaders into the official aspect/integer/tilt output target with color correction applied once",
+    "app/src/main/java/com/khumam/gbaduo/emu/GameView.kt": "Route Plus GLES3 shaders into the official aspect/integer/tilt output target with color correction applied once; SNES hi-res frames uploaded at their own size while the picture is laid out as 256x224 at 4:3",
     "app/src/main/java/com/khumam/gbaduo/emu/NativeCore.kt": "Frame-scoped cursor request JNI and RA native progress extension integration",
     "app/src/main/java/com/khumam/gbaduo/emu/ShaderPreset.kt": "Plus shader pipeline selection and GLES3 host",
     "app/src/main/java/com/khumam/gbaduo/library/LaunchActivity.kt": "External launcher path compatibility and existing-session routing",
@@ -72,6 +72,8 @@
     "app/src/main/java/com/khumam/gbaduo/library/RomHeader.kt": "SNES platform and ROM extensions",
     "app/src/main/java/com/khumam/gbaduo/library/RomLibrary.kt": "SNES ROM extensions in docs and patched-ROM names",
     "app/src/main/java/com/khumam/gbaduo/library/artwork/ArtworkFolderIndex.kt": "SNES artwork folder names",
-    "app/src/main/java/com/khumam/gbaduo/library/ui/CartridgeView.kt": "SNES cartridge label"
+    "app/src/main/java/com/khumam/gbaduo/library/ui/CartridgeView.kt": "SNES cartridge label",
+    "app/src/main/java/com/khumam/gbaduo/emu/AspectRatio.kt": "SNES edition: Original means the 4:3 TV shape RetroArch shows; add a Square pixels (8:7) choice",
+    "app/src/main/java/com/khumam/gbaduo/emu/ScreenFit.kt": "SNES edition: Original takes the console's display shape (4:3) from the caller; per-axis whole-number prescale for 512-wide hi-res frames"
   }
 }
