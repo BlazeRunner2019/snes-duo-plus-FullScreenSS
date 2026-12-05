@@ -321,7 +321,7 @@ class EmuThread(
                 NativeCore.layerWorld(world)
                 gameView.setWorld(world[0], world[1])
             }
-            gameView.postFrame()
+            gameView.postFrame(NativeCore.frameWidth(), NativeCore.frameHeight())
 
             serviceCompanion(activePack)
             checkSaveFile()
@@ -586,7 +586,7 @@ class EmuThread(
         wideRequested = wanted
         NativeCore.setWide(wanted.width, wanted.height)
         gameView.setVideoSize(NativeCore.videoWidth(), NativeCore.videoHeight())
-        val wide = NativeCore.videoWidth() > WideView.FRAME_WIDTH || NativeCore.videoHeight() > WideView.FRAME_HEIGHT
+        val wide = NativeCore.videoWidth() > NativeCore.FRAME_WIDTH || NativeCore.videoHeight() > NativeCore.FRAME_HEIGHT
         gameView.setAspectOverride(if (wide) AspectRatio.ORIGINAL else null)
     }
 

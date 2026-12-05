@@ -5,8 +5,10 @@
 // One game at a time, process-global. Every NativeCore call that touches the core runs
 // on the emu thread, between frames.
 //
-// The picture is always 256x224 RGBA8888: SNES hi-res (512 wide) and interlaced (448 tall)
-// frames are blended down to it, so the app's screens and shaders keep one size.
+// The picture is RGBA8888 at the size the core drew it: 256x224 normally, 512 wide for SNES
+// hi-res frames and 448 tall for interlaced ones, the way RetroArch shows them. Blending those
+// down to 256x224 smeared hi-res text (Secret of Mana, Seiken Densetsu 3, Kirby's Dream Land 3).
+// The app still lays the picture out as a 256x224 game (FRAME_W x FRAME_H); only the texture grows.
 // The audio is resampled from the core's rate to whatever AudioOut asks for.
 
 #include <jni.h>
@@ -32,6 +34,9 @@
 
 #define FRAME_W GBADUO_FRAME_W
 #define FRAME_H GBADUO_FRAME_H
+/* The largest picture: hi-res and interlaced at once. */
+#define VIDEO_MAX_W (FRAME_W * 2)
+#define VIDEO_MAX_H (FRAME_H * 2)
 
 /* SNES work RAM on the bus (see bus.h): banks 7E-7F, and its first 8 KB mirrored in banks 00-3F / 80-BF. */
 #define WRAM_BASE 0x7E0000u
@@ -75,7 +80,8 @@ struct CoreState {
     bool loaded;
     struct LibretroApi api;
     enum retro_pixel_format pixelFormat;
-    uint32_t* video;              /* FRAME_W x FRAME_H, RGBA8888 */
+    uint32_t* video;              /* videoW x videoH, rows packed, RGBA8888; room for VIDEO_MAX_W x VIDEO_MAX_H */
+    unsigned videoW, videoH;      /* the last frame's size */
     uint8_t* rom;                 /* the ROM as loaded (copier header included), for hashing */
     size_t romSize;
     uint32_t crc32;               /* of the ROM without a copier header */
@@ -208,41 +214,31 @@ static inline uint32_t pixel_at(const uint8_t* row, unsigned x) {
     }
 }
 
-/* The mean of two RGBA pixels, per channel. */
-static inline uint32_t blend(uint32_t a, uint32_t b) {
-    return (((a ^ b) & 0xFEFEFEFEu) >> 1) + (a & b);
-}
-
 static void video_refresh(const void* data, unsigned width, unsigned height, size_t pitch) {
     if (!data || !g.video || width == 0 || height == 0) return; /* a duplicate frame: keep the last one */
-    bool hires = width >= FRAME_W * 2;
-    bool interlaced = height >= FRAME_H * 2;
-    unsigned rows = interlaced ? height / 2 : height;
-    if (rows > FRAME_H) rows = FRAME_H;
-    unsigned cols = hires ? width / 2 : width;
-    if (cols > FRAME_W) cols = FRAME_W;
+    /* Kept as drawn: a hi-res frame stays 512 wide and an interlaced one 448 tall, so no column or row is lost. */
+    bool hires = width > FRAME_W;
+    bool interlaced = height > FRAME_H + FRAME_H / 2; /* 448 or 478, not 239 (overscan) */
+    unsigned outW = hires ? VIDEO_MAX_W : FRAME_W;
+    unsigned outH = interlaced ? VIDEO_MAX_H : FRAME_H;
+    /* Wider or taller still (snes9x's optional 4x HD Mode 7): every step-th pixel, so the whole picture fits. */
+    unsigned stepX = width > outW ? width / outW : 1;
+    unsigned stepY = height > outH + outH / 2 ? height / outH : 1;
+    unsigned cols = width / stepX < outW ? width / stepX : outW;
+    unsigned rows = height / stepY < outH ? height / stepY : outH;
     const uint8_t* base = (const uint8_t*) data;
     for (unsigned y = 0; y < rows; y++) {
-        uint32_t* out = g.video + (size_t) y * FRAME_W;
-        const uint8_t* line = base + (size_t) (interlaced ? y * 2 : y) * pitch;
-        const uint8_t* next = interlaced ? line + pitch : NULL;
-        for (unsigned x = 0; x < cols; x++) {
-            uint32_t p;
-            if (hires) {
-                p = blend(pixel_at(line, x * 2), pixel_at(line, x * 2 + 1));
-                if (next) p = blend(p, blend(pixel_at(next, x * 2), pixel_at(next, x * 2 + 1)));
-            } else {
-                p = pixel_at(line, x);
-                if (next) p = blend(p, pixel_at(next, x));
-            }
-            out[x] = p;
-        }
-        for (unsigned x = cols; x < FRAME_W; x++) out[x] = 0xFF000000u;
+        uint32_t* out = g.video + (size_t) y * outW;
+        const uint8_t* line = base + (size_t) y * stepY * pitch;
+        for (unsigned x = 0; x < cols; x++) out[x] = pixel_at(line, x * stepX);
+        for (unsigned x = cols; x < outW; x++) out[x] = 0xFF000000u;
     }
-    for (unsigned y = rows; y < FRAME_H; y++) {
-        uint32_t* out = g.video + (size_t) y * FRAME_W;
-        for (unsigned x = 0; x < FRAME_W; x++) out[x] = 0xFF000000u;
+    for (unsigned y = rows; y < outH; y++) {
+        uint32_t* out = g.video + (size_t) y * outW;
+        for (unsigned x = 0; x < outW; x++) out[x] = 0xFF000000u;
     }
+    g.videoW = outW;
+    g.videoH = outH;
 }
 
 static size_t audio_batch(const int16_t* data, size_t frames) {
@@ -490,7 +486,7 @@ Java_com_khumam_gbaduo_emu_NativeCore_load(JNIEnv* env, jobject thiz, jbyteArray
 
     jsize romSize = (*env)->GetArrayLength(env, rom);
     g.rom = romSize > 0 ? malloc((size_t) romSize) : NULL;
-    g.video = calloc((size_t) FRAME_W * FRAME_H, sizeof(uint32_t));
+    g.video = calloc((size_t) VIDEO_MAX_W * VIDEO_MAX_H, sizeof(uint32_t));
     if (!g.rom || !g.video) {
         reset_state();
         return JNI_FALSE;
@@ -499,7 +495,9 @@ Java_com_khumam_gbaduo_emu_NativeCore_load(JNIEnv* env, jobject thiz, jbyteArray
     g.romSize = (size_t) romSize;
     size_t skip = copier_header_size(g.romSize);
     g.crc32 = crc32_of(g.rom + skip, g.romSize - skip);
-    for (size_t i = 0; i < (size_t) FRAME_W * FRAME_H; i++) g.video[i] = 0xFF000000u;
+    for (size_t i = 0; i < (size_t) VIDEO_MAX_W * VIDEO_MAX_H; i++) g.video[i] = 0xFF000000u;
+    g.videoW = FRAME_W;
+    g.videoH = FRAME_H;
 
     const char* path = (*env)->GetStringUTFChars(env, savePath, NULL);
     snprintf(g.savePath, sizeof(g.savePath), "%s", path ? path : "");
@@ -582,7 +580,18 @@ Java_com_khumam_gbaduo_emu_NativeCore_layerWorld(JNIEnv* env, jobject thiz, jint
 JNIEXPORT jobject JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_videoBuffer(JNIEnv* env, jobject thiz) {
     if (!g.video) return NULL;
-    return (*env)->NewDirectByteBuffer(env, g.video, (jlong) FRAME_W * FRAME_H * 4);
+    return (*env)->NewDirectByteBuffer(env, g.video, (jlong) VIDEO_MAX_W * VIDEO_MAX_H * 4);
+}
+
+/* The size of the frame now in videoBuffer: 256 or 512 wide, 224 or 448 tall. */
+JNIEXPORT jint JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_frameWidth(JNIEnv* env, jobject thiz) {
+    return g.loaded ? (jint) g.videoW : 0;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_frameHeight(JNIEnv* env, jobject thiz) {
+    return g.loaded ? (jint) g.videoH : 0;
 }
 
 /* Wide view needs a GBA pack's world map: the SNES picture always stays its own size. */

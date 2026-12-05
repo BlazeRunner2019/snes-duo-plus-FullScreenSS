@@ -7,9 +7,15 @@ import java.nio.ByteBuffer
  * One loaded ROM at a time (process-global).
  */
 object NativeCore {
-    /** The picture [videoBuffer] holds: a SNES frame (hi-res and interlaced frames are blended down to it). */
+    /**
+     * The game's picture as the app lays it out: a SNES frame. [videoBuffer] holds it at [frameWidth] x [frameHeight],
+     * which is twice as wide for hi-res frames and twice as tall for interlaced ones.
+     */
     const val FRAME_WIDTH = 256
     const val FRAME_HEIGHT = 224
+
+    /** The shape a SNES drew its 256x224 frame at on a TV, and the one RetroArch's snes9x core reports: 4:3. */
+    const val DISPLAY_ASPECT = 4f / 3f
 
     init {
         System.loadLibrary("gbaduo")
@@ -26,8 +32,14 @@ object NativeCore {
     /** The loaded game's frames a second: 60.0988 for NTSC, 50.007 for PAL; 0 without a game. */
     external fun frameRate(): Double
 
-    /** Direct RGBA8888 buffer, [videoWidth] x [videoHeight], valid until the next [unload]. */
+    /** Direct RGBA8888 buffer holding the last frame, [frameWidth] x [frameHeight] with no row padding, valid until the next [unload]. */
     external fun videoBuffer(): ByteBuffer?
+
+    /** The last frame's width in [videoBuffer]: 256, or 512 for a hi-res frame; 0 without a game. */
+    external fun frameWidth(): Int
+
+    /** The last frame's height in [videoBuffer]: 224, or 448 for an interlaced frame; 0 without a game. */
+    external fun frameHeight(): Int
 
     /**
      * Between frames: the layer probe on or off (GBA only; false when it cannot run). While on, each pixel's alpha in

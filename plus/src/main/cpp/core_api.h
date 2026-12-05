@@ -8,7 +8,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* The picture NativeCore.videoBuffer() holds, in pixels: a SNES frame (hi-res and interlaced ones are blended down). */
+/* The game's picture as the app lays it out, in pixels. NativeCore.videoBuffer() holds up to twice this on each axis (hi-res, interlaced). */
 #define GBADUO_FRAME_W 256
 #define GBADUO_FRAME_H 224
 

@@ -222,6 +222,8 @@ class PlayerActivity : Activity() {
         achievementPopups = AchievementPopups(findViewById(android.R.id.content) as android.widget.FrameLayout) { singleScreen?.gameScreenBounds() }
             .also { it.attach() }
         singleScreen?.setGameSize(NativeCore.FRAME_WIDTH, NativeCore.FRAME_HEIGHT)
+        // Laid out the way a TV showed it (4:3), not as square 256x224 pixels (8:7), like RetroArch.
+        singleScreen?.setGameAspect(NativeCore.DISPLAY_ASPECT)
         val ambientOn = storage.settings.getString(GameSettingsKeys.AMBIENT) == GameSettingsKeys.AMBIENT_ON
         gameView.setAmbient(ambientOn)
         emu = EmuThread(rom.bytes, storage.saveFile.absolutePath, gameView, audioOut, input)
