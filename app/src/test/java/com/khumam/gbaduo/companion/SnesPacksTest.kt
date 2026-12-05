@@ -129,7 +129,27 @@ class SnesPacksTest {
         render("secret-of-mana-companion", "secret-of-mana-hero", mapOf("ui" to mapOf("navigate" to "hero")))
 
     @Test
-    fun superMetroid() = render("super-metroid-companion", "super-metroid")
+    fun secretOfManaGear() = page("secret-of-mana-companion", "secret-of-mana-gear", "gear")
+
+    @Test
+    fun secretOfManaWeapons() = page("secret-of-mana-companion", "secret-of-mana-weapons", "weapons")
+
+    @Test
+    fun secretOfManaItems() = page("secret-of-mana-companion", "secret-of-mana-items", "items")
+
+    @Test
+    fun superMetroidMap() = render("super-metroid-companion", "super-metroid-map")
+
+    @Test
+    fun superMetroidStatus() = page("super-metroid-companion", "super-metroid-status", "status")
+
+    @Test
+    fun superMetroidSectors() = page("super-metroid-companion", "super-metroid-sectors", "sectors")
+
+    @Test
+    fun superMetroidLog() = page("super-metroid-companion", "super-metroid-log", "log")
+
+    private fun page(id: String, name: String, page: String) = render(id, name, mapOf("ui" to mapOf("navigate" to page)))
 
     @Test
     fun donkeyKongCountry2() = render("donkey-kong-country-2-companion", "donkey-kong-country-2")

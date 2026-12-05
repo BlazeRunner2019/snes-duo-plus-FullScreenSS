@@ -1,92 +1,646 @@
 {
-  "type": "column", "class": "screen",
-  "children": [
-    { "type": "column", "class": "waiting", "visibleIf": "$waiting", "children": [
-      { "type": "text", "class": "waiting-title", "text": "Secret of Mana" },
-      { "type": "text", "class": "waiting-text", "text": "{waiting}" }
-    ]},
-    { "type": "pages", "initial": "party", "visibleIf": "$ready", "pages": [
-      { "name": "party", "child":
-        { "type": "column", "class": "page", "children": [
-          { "type": "row", "class": "header", "children": [
-            { "type": "text", "class": "title", "text": "Party" },
-            { "type": "text", "class": "money", "text": "{money} GP" }
-          ]},
-          { "type": "list", "class": "party", "items": "$party", "template":
-            { "type": "column", "class": "hero",
-              "classIf": { "down": "$down", "low": "$low" },
-              "bindStyle": { "--hero": "{color}" },
-              "onClick": [ { "set": { "selected": "{@index}" } }, { "navigate": "hero" } ],
-              "children": [
-                { "type": "row", "class": "hero-head", "children": [
-                  { "type": "text", "class": "hero-name", "text": "{name}" },
-                  { "type": "text", "class": "hero-level", "text": "Lv {level}" }
-                ]},
-                { "type": "row", "class": "meter", "children": [
-                  { "type": "text", "class": "meter-label", "text": "HP" },
-                  { "type": "bar", "class": "hp", "value": "$hp", "maxKey": "$maxHp", "label": "{hp}/{maxHp}" }
-                ]},
-                { "type": "row", "class": "meter", "visibleIf": "$hasMp", "children": [
-                  { "type": "text", "class": "meter-label", "text": "MP" },
-                  { "type": "bar", "class": "mp", "value": "$mp", "maxKey": "$maxMp", "label": "{mp}/{maxMp}" }
-                ]},
-                { "type": "text", "class": "exp", "text": "EXP {exp}" }
-              ]
-            }
-          },
-          { "type": "text", "class": "hint", "text": "Tap a hero for stats, weapons and magic" }
-        ]}
+ "type": "column",
+ "class": "screen",
+ "children": [
+  {
+   "type": "column",
+   "class": "waiting",
+   "visibleIf": "$waiting",
+   "children": [
+    {
+     "type": "text",
+     "class": "waiting-title",
+     "text": "Secret of Mana"
+    },
+    {
+     "type": "text",
+     "class": "waiting-text",
+     "text": "{waiting}"
+    }
+   ]
+  },
+  {
+   "type": "column",
+   "class": "game",
+   "children": [
+    {
+     "type": "column",
+     "class": "top",
+     "children": [
+      {
+       "type": "row",
+       "class": "header",
+       "children": [
+        {
+         "type": "text",
+         "class": "place",
+         "text": "{place}"
+        },
+        {
+         "type": "text",
+         "class": "money",
+         "text": "{money} GP"
+        }
+       ]
       },
-      { "name": "hero", "child":
-        { "type": "column", "class": "page detail", "bindStyle": { "--hero": "{detail.color}" }, "children": [
-          { "type": "row", "class": "detail-head", "children": [
-            { "type": "button", "class": "back", "text": "‹ Party", "onClick": "back" },
-            { "type": "text", "class": "detail-name", "text": "{detail.name}" },
-            { "type": "text", "class": "detail-level", "text": "Lv {detail.level} · EXP {detail.exp}" }
-          ]},
-          { "type": "row", "class": "detail-meters", "children": [
-            { "type": "row", "class": "meter", "children": [
-              { "type": "text", "class": "meter-label", "text": "HP" },
-              { "type": "bar", "class": "hp", "value": "$detail.hp", "maxKey": "$detail.maxHp", "label": "{detail.hp}/{detail.maxHp}" }
-            ]},
-            { "type": "row", "class": "meter", "visibleIf": "$detail.hasMp", "children": [
-              { "type": "text", "class": "meter-label", "text": "MP" },
-              { "type": "bar", "class": "mp", "value": "$detail.mp", "maxKey": "$detail.maxMp", "label": "{detail.mp}/{detail.maxMp}" }
-            ]}
-          ]},
-          { "type": "row", "class": "columns", "children": [
-            { "type": "column", "class": "col", "children": [
-              { "type": "text", "class": "section", "text": "Stats" },
-              { "type": "list", "class": "stats", "items": "$detail.stats", "template":
-                { "type": "row", "class": "stat", "children": [
-                  { "type": "text", "class": "stat-name", "text": "{name}" },
-                  { "type": "text", "class": "stat-value", "text": "{value}" }
-                ]} },
-              { "type": "list", "class": "stats combat", "items": "$detail.combat", "template":
-                { "type": "row", "class": "stat", "children": [
-                  { "type": "text", "class": "stat-name", "text": "{name}" },
-                  { "type": "text", "class": "stat-value", "text": "{value}" }
-                ]} }
-            ]},
-            { "type": "column", "class": "col", "children": [
-              { "type": "text", "class": "section", "text": "Weapons" },
-              { "type": "list", "class": "skills", "items": "$detail.weapons", "template":
-                { "type": "row", "class": "skill", "classIf": { "equipped": "$equipped" }, "children": [
-                  { "type": "text", "class": "skill-name", "text": "{name}" },
-                  { "type": "text", "class": "skill-value", "text": "{text}" }
-                ]} }
-            ]},
-            { "type": "column", "class": "col", "visibleIf": "$detail.hasMagic", "children": [
-              { "type": "text", "class": "section", "text": "Magic" },
-              { "type": "list", "class": "skills", "items": "$detail.magic", "template":
-                { "type": "row", "class": "skill", "children": [
-                  { "type": "text", "class": "skill-name", "text": "{name}" },
-                  { "type": "text", "class": "skill-value", "text": "{text}" }
-                ]} }
-            ]}
-          ]}
-        ]}
+      {
+       "type": "list",
+       "class": "tabs",
+       "items": "$tabs",
+       "template": {
+        "type": "text",
+        "class": "tab",
+        "text": "{name}",
+        "classIf": {
+         "on": "$on"
+        },
+        "onClick": [
+         {
+          "navigate": "{page}"
+         }
+        ]
+       }
       }
-    ]}
-  ]
+     ]
+    },
+    {
+     "type": "pages",
+     "initial": "party",
+     "pages": [
+      {
+       "name": "party",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "list",
+          "class": "party",
+          "items": "$party",
+          "template": {
+           "type": "column",
+           "class": "hero",
+           "classIf": {
+            "down": "$down",
+            "low": "$low"
+           },
+           "bindStyle": {
+            "--hero": "{color}"
+           },
+           "onClick": [
+            {
+             "set": {
+              "selected": "{@index}"
+             }
+            },
+            {
+             "navigate": "hero"
+            }
+           ],
+           "children": [
+            {
+             "type": "row",
+             "class": "hero-head",
+             "children": [
+              {
+               "type": "text",
+               "class": "hero-name",
+               "text": "{name}"
+              },
+              {
+               "type": "text",
+               "class": "hero-level",
+               "text": "Lv {level}"
+              }
+             ]
+            },
+            {
+             "type": "row",
+             "class": "meter",
+             "children": [
+              {
+               "type": "text",
+               "class": "meter-label",
+               "text": "HP"
+              },
+              {
+               "type": "bar",
+               "class": "hp",
+               "value": "$hp",
+               "maxKey": "$maxHp",
+               "label": "{hp}/{maxHp}"
+              }
+             ]
+            },
+            {
+             "type": "row",
+             "class": "meter",
+             "visibleIf": "$hasMp",
+             "children": [
+              {
+               "type": "text",
+               "class": "meter-label",
+               "text": "MP"
+              },
+              {
+               "type": "bar",
+               "class": "mp",
+               "value": "$mp",
+               "maxKey": "$maxMp",
+               "label": "{mp}/{maxMp}"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "class": "exp",
+             "text": "EXP {exp}"
+            }
+           ]
+          }
+         },
+         {
+          "type": "text",
+          "class": "hint",
+          "text": "Tap a hero for stats, gear, weapons, magic and the action grid"
+         }
+        ]
+       }
+      },
+      {
+       "name": "hero",
+       "child": {
+        "type": "column",
+        "class": "page detail",
+        "bindStyle": {
+         "--hero": "{detail.color}"
+        },
+        "children": [
+         {
+          "type": "row",
+          "class": "detail-head",
+          "children": [
+           {
+            "type": "button",
+            "class": "back",
+            "text": "‹ Party",
+            "onClick": "back"
+           },
+           {
+            "type": "text",
+            "class": "detail-name",
+            "text": "{detail.name}"
+           },
+           {
+            "type": "text",
+            "class": "detail-level",
+            "text": "Lv {detail.level} · EXP {detail.exp}"
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "detail-meters",
+          "children": [
+           {
+            "type": "row",
+            "class": "meter",
+            "children": [
+             {
+              "type": "text",
+              "class": "meter-label",
+              "text": "HP"
+             },
+             {
+              "type": "bar",
+              "class": "hp",
+              "value": "$detail.hp",
+              "maxKey": "$detail.maxHp",
+              "label": "{detail.hp}/{detail.maxHp}"
+             }
+            ]
+           },
+           {
+            "type": "row",
+            "class": "meter",
+            "visibleIf": "$detail.hasMp",
+            "children": [
+             {
+              "type": "text",
+              "class": "meter-label",
+              "text": "MP"
+             },
+             {
+              "type": "bar",
+              "class": "mp",
+              "value": "$detail.mp",
+              "maxKey": "$detail.maxMp",
+              "label": "{detail.mp}/{detail.maxMp}"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "columns",
+          "children": [
+           {
+            "type": "column",
+            "class": "col",
+            "children": [
+             {
+              "type": "text",
+              "class": "section",
+              "text": "Stats"
+             },
+             {
+              "type": "list",
+              "class": "stats",
+              "items": "$detail.stats",
+              "template": {
+               "type": "row",
+               "class": "stat",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "stat-name",
+                 "text": "{name}"
+                },
+                {
+                 "type": "text",
+                 "class": "stat-value",
+                 "text": "{value}"
+                }
+               ]
+              }
+             },
+             {
+              "type": "list",
+              "class": "stats combat",
+              "items": "$detail.combat",
+              "template": {
+               "type": "row",
+               "class": "stat",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "stat-name",
+                 "text": "{name}"
+                },
+                {
+                 "type": "text",
+                 "class": "stat-value",
+                 "text": "{value}"
+                }
+               ]
+              }
+             }
+            ]
+           },
+           {
+            "type": "column",
+            "class": "col",
+            "children": [
+             {
+              "type": "text",
+              "class": "section",
+              "text": "Weapons"
+             },
+             {
+              "type": "list",
+              "class": "skills",
+              "items": "$detail.weapons",
+              "template": {
+               "type": "row",
+               "class": "skill",
+               "classIf": {
+                "equipped": "$equipped"
+               },
+               "children": [
+                {
+                 "type": "text",
+                 "class": "skill-name",
+                 "text": "{name}"
+                },
+                {
+                 "type": "text",
+                 "class": "skill-value",
+                 "text": "{text}"
+                }
+               ]
+              }
+             }
+            ]
+           },
+           {
+            "type": "column",
+            "class": "col",
+            "visibleIf": "$detail.hasMagic",
+            "children": [
+             {
+              "type": "text",
+              "class": "section",
+              "text": "Magic"
+             },
+             {
+              "type": "list",
+              "class": "skills",
+              "items": "$detail.magic",
+              "template": {
+               "type": "row",
+               "class": "skill",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "skill-name",
+                 "text": "{name}"
+                },
+                {
+                 "type": "text",
+                 "class": "skill-value",
+                 "text": "{text}"
+                }
+               ]
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "row",
+          "class": "columns",
+          "children": [
+           {
+            "type": "column",
+            "class": "col",
+            "children": [
+             {
+              "type": "text",
+              "class": "section",
+              "text": "Equipped"
+             },
+             {
+              "type": "row",
+              "class": "stat",
+              "children": [
+               {
+                "type": "text",
+                "class": "stat-name",
+                "text": "Weapon"
+               },
+               {
+                "type": "text",
+                "class": "stat-value",
+                "text": "{detail.weapon}"
+               }
+              ]
+             },
+             {
+              "type": "list",
+              "class": "stats",
+              "items": "$detail.gear",
+              "template": {
+               "type": "row",
+               "class": "stat",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "stat-name",
+                 "text": "{slot}"
+                },
+                {
+                 "type": "text",
+                 "class": "stat-value",
+                 "text": "{name}"
+                }
+               ]
+              }
+             }
+            ]
+           },
+           {
+            "type": "column",
+            "class": "col",
+            "children": [
+             {
+              "type": "text",
+              "class": "section",
+              "text": "Action grid"
+             },
+             {
+              "type": "row",
+              "class": "grid-row",
+              "children": [
+               {
+                "type": "list",
+                "class": "grid",
+                "items": "$detail.grid.cells",
+                "template": {
+                 "type": "box",
+                 "class": "cell",
+                 "classIf": {
+                  "on": "$on"
+                 },
+                 "children": []
+                }
+               },
+               {
+                "type": "text",
+                "class": "grid-text",
+                "text": "{detail.grid.text}"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "gear",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "list",
+          "class": "columns gear-cols",
+          "items": "$gear",
+          "template": {
+           "type": "column",
+           "class": "col",
+           "children": [
+            {
+             "type": "text",
+             "class": "section",
+             "text": "{title}"
+            },
+            {
+             "type": "list",
+             "class": "skills",
+             "items": "$items",
+             "template": {
+              "type": "row",
+              "class": "skill",
+              "children": [
+               {
+                "type": "text",
+                "class": "skill-name",
+                "text": "{name}"
+               },
+               {
+                "type": "text",
+                "class": "skill-value",
+                "text": "{who}"
+               }
+              ],
+              "classIf": {
+               "equipped": "$worn"
+              }
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "name": "weapons",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "list",
+          "class": "weapon-list",
+          "items": "$weapons",
+          "template": {
+           "type": "row",
+           "class": "weapon",
+           "children": [
+            {
+             "type": "text",
+             "class": "weapon-kind",
+             "text": "{kind}"
+            },
+            {
+             "type": "text",
+             "class": "weapon-name",
+             "text": "{name}"
+            },
+            {
+             "type": "text",
+             "class": "weapon-level",
+             "text": "{level}"
+            },
+            {
+             "type": "text",
+             "class": "weapon-who",
+             "text": "{who}"
+            }
+           ],
+           "classIf": {
+            "missing": "$missing"
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "name": "items",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "row",
+          "class": "columns",
+          "children": [
+           {
+            "type": "column",
+            "class": "col",
+            "children": [
+             {
+              "type": "text",
+              "class": "section",
+              "text": "Items"
+             },
+             {
+              "type": "list",
+              "class": "skills",
+              "items": "$items",
+              "template": {
+               "type": "row",
+               "class": "skill",
+               "children": [
+                {
+                 "type": "text",
+                 "class": "skill-name",
+                 "text": "{name}"
+                },
+                {
+                 "type": "text",
+                 "class": "skill-value",
+                 "text": "x{count}"
+                }
+               ],
+               "classIf": {
+                "none": "$none"
+               }
+              }
+             }
+            ]
+           },
+           {
+            "type": "column",
+            "class": "col",
+            "children": [
+             {
+              "type": "row",
+              "class": "section-row",
+              "children": [
+               {
+                "type": "text",
+                "class": "section",
+                "text": "Mana seeds"
+               },
+               {
+                "type": "text",
+                "class": "section seed-count",
+                "text": "{seedText}"
+               }
+              ]
+             },
+             {
+              "type": "list",
+              "class": "seeds",
+              "items": "$seeds",
+              "template": {
+               "type": "text",
+               "class": "seed",
+               "text": "{name}",
+               "classIf": {
+                "has": "$has"
+               }
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "visibleIf": "$ready"
+  }
+ ]
 }

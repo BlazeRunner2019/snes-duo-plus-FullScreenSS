@@ -1,7 +1,7 @@
 {
   "id": "secret-of-mana-companion",
   "name": "Secret of Mana",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "SNES Duo Plus",
   "formatVersion": 2,
   "match": {

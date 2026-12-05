@@ -18,10 +18,50 @@ pack doesn't assume an order and skips a block that isn't filled in yet.
 | Magic skill 0-99, gnome to wisp | +0x1D8-+0x1DF |
 | Equipped weapon type (0 glove ... 7 javelin) | +0x1E4 |
 
-Money (3 bytes) is at `$CC6A`.
+| Equipped headgear, body armor, armwear (armor ids) | +0x1E0, +0x1E1, +0x1E2 |
+
+Elsewhere in bank `$7E`:
+
+| What | Address |
+|---|---|
+| Money (3 bytes) | `$CC6A` |
+| Map number (u16; the last exit's destination, so the map the party is on) | `$00DC` |
+| Headgear, body armor, armwear owned: 12 slots each, `0xFF` ends the list; id in the low 6 bits, who wears it in the top 2 (1 boy, 2 girl, 3 sprite) | `$CC24`, `$CC30`, `$CC3C` |
+| Consumables: 11 slots, `0xFF` ends the list; count << 5 \| item | `$CC48` |
+| Weapon forged level, one byte per weapon type, glove first (`0x3F`: not found yet) | `$CC54`-`$CC5B` |
+| Action grid cell 0-15 (left to right, top to bottom) for the boy, girl and sprite | `$CC7A`-`$CC7C` |
+| Mana seeds (water, earth, wind, fire, light, dark, moon, tree), non-zero once found | `$CF90`-`$CF97` |
+
+Armor ids: headgear 0x01-0x14, body armor 0x16-0x29, armwear 0x2B-0x3E, each in the game's own list order
+(0x00, 0x15 and 0x2A mean nothing worn). Item ids: 0 candy, 1 chocolate, 2 royal jam, 3 faerie walnut, 4 medical
+herb, 5 cup of wishes, 6 magic rope, 7 flammie drum, 8 moogle belt, 9 midge mallet, 10 barrel. Each weapon has
+nine forms, forged level 0 to 8 (Rusty Sword to Mana Sword).
+
+## Pages
+
+The location (map name, or the boss when the party is in a boss arena) and money sit on top of every page,
+with four tabs: **Party** (tap a hero for their page), **Gear**, **Weapons**, **Items**.
+
+- **Hero**: stats, HP and MP, weapon and magic levels, the weapon in hand, headgear, body armor and armwear,
+  and the action grid with the cell chosen and what it means.
+- **Gear**: all headgear, body armor and armwear owned, and who wears each.
+- **Weapons**: each weapon's current form and forged level, and who has it in hand.
+- **Items**: consumables with their counts, and the Mana seeds found.
+
+A map with a dot was left out: the world map art is the game's, and map numbers only say which map you're on,
+not where it is on the world map. `places.lua` names every map number instead (generated from the map list in
+[Moppleton's Secret of Mana Randomizer](https://github.com/Moppu/SecretOfManaRandomizer),
+`SomVanillaValues.cs`, grouped into the places the game calls them).
+
+The action grid's meaning per row and column ("charges in" to "keeps away", "attacks at once" to "waits to
+fully charge") is our reading of the 4 x 4 grid, whose top left is the most aggressive and bottom right the
+default, most cautious setting (per the randomizer's notes); check it against the game.
 
 Not shown yet: the heroes' names (the encoding isn't documented), status effects (the bits aren't
 documented), and experience to the next level (that table is in the ROM, which packs can't read).
 
-Sources: [SFC Development Wiki: Seiken Densetsu 2](https://wiki.superfamicom.org/seiken-densetsu-2),
+Sources: [Secret of Mana Randomizer](https://github.com/Moppu/SecretOfManaRandomizer) (its notes on RAM:
+`PlayerAiDefaultChanges.cs`, `SellAllGear.cs`, `BuyMultipleItems.cs`, `InstantWeaponLevels.cs`),
+[SoM Web Tracker](https://github.com/Sacko-AuSdL/SoM-Web-Tracker) (the map number at `$00DC`),
+[SFC Development Wiki: Seiken Densetsu 2](https://wiki.superfamicom.org/seiken-densetsu-2),
 [Data Crystal: Secret of Mana RAM map](https://datacrystal.tcrf.net/wiki/Secret_of_Mana/RAM_map).

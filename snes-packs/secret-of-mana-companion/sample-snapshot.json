@@ -1,163 +1,470 @@
 {
- "ready": true,
- "money": 48210,
+ "money": 23456,
  "party": [
   {
-   "name": "Boy",
-   "role": "Sword",
    "color": "#d9634c",
-   "level": 18,
-   "hp": 287,
-   "maxHp": 342,
-   "mp": 0,
-   "maxMp": 0,
+   "down": false,
+   "exp": 12345,
    "hasMp": false,
-   "exp": 12840,
-   "down": false,
-   "low": false
+   "hp": 220,
+   "level": 18,
+   "low": false,
+   "maxHp": 260,
+   "maxMp": 0,
+   "mp": 0,
+   "name": "Boy",
+   "role": "Sword"
   },
   {
-   "name": "Girl",
-   "role": "Healer",
    "color": "#e07fb0",
-   "level": 17,
-   "hp": 61,
-   "maxHp": 298,
-   "mp": 24,
-   "maxMp": 41,
-   "hasMp": true,
-   "exp": 11975,
    "down": false,
-   "low": true
+   "exp": 12345,
+   "hasMp": true,
+   "hp": 180,
+   "level": 17,
+   "low": false,
+   "maxHp": 200,
+   "maxMp": 44,
+   "mp": 30,
+   "name": "Girl",
+   "role": "Healer"
   },
   {
-   "name": "Sprite",
-   "role": "Black magic",
    "color": "#6fa8dc",
-   "level": 16,
-   "hp": 0,
-   "maxHp": 255,
-   "mp": 37,
-   "maxMp": 52,
+   "down": false,
+   "exp": 12345,
    "hasMp": true,
-   "exp": 10560,
-   "down": true,
-   "low": false
+   "hp": 40,
+   "level": 17,
+   "low": true,
+   "maxHp": 190,
+   "maxMp": 48,
+   "mp": 20,
+   "name": "Sprite",
+   "role": "Black magic"
+  }
+ ],
+ "place": "Dwarf Village",
+ "ready": true,
+ "tabs": [
+  {
+   "name": "PARTY",
+   "on": true,
+   "page": "party"
+  },
+  {
+   "name": "GEAR",
+   "on": false,
+   "page": "gear"
+  },
+  {
+   "name": "WEAPONS",
+   "on": false,
+   "page": "weapons"
+  },
+  {
+   "name": "ITEMS",
+   "on": false,
+   "page": "items"
+  }
+ ],
+ "gear": [
+  {
+   "items": [
+    {
+     "name": "Hair Ribbon",
+     "who": "Girl",
+     "worn": true
+    },
+    {
+     "name": "Quill Cap",
+     "who": "Sprite",
+     "worn": true
+    },
+    {
+     "name": "Steel Cap",
+     "who": "Boy",
+     "worn": true
+    },
+    {
+     "name": "Rabite Cap",
+     "who": "",
+     "worn": false
+    }
+   ],
+   "title": "HEAD"
+  },
+  {
+   "items": [
+    {
+     "name": "Chain Vest",
+     "who": "Boy",
+     "worn": true
+    },
+    {
+     "name": "Kung Fu Dress",
+     "who": "Girl",
+     "worn": true
+    },
+    {
+     "name": "Midge Robe",
+     "who": "Sprite",
+     "worn": true
+    }
+   ],
+   "title": "BODY"
+  },
+  {
+   "items": [
+    {
+     "name": "Power Wrist",
+     "who": "Boy",
+     "worn": true
+    },
+    {
+     "name": "Wristband",
+     "who": "Girl",
+     "worn": true
+    },
+    {
+     "name": "Elbow Pad",
+     "who": "Sprite",
+     "worn": true
+    },
+    {
+     "name": "Cobra Bracelet",
+     "who": "",
+     "worn": false
+    }
+   ],
+   "title": "ARMS"
+  }
+ ],
+ "weapons": [
+  {
+   "kind": "GLOVE",
+   "level": "Lv 1",
+   "missing": false,
+   "name": "Power Glove",
+   "owned": true,
+   "who": ""
+  },
+  {
+   "kind": "SWORD",
+   "level": "Lv 2",
+   "missing": false,
+   "name": "Herald Sword",
+   "owned": true,
+   "who": "Boy"
+  },
+  {
+   "kind": "AXE",
+   "level": "Lv 1",
+   "missing": false,
+   "name": "Lode Axe",
+   "owned": true,
+   "who": ""
+  },
+  {
+   "kind": "SPEAR",
+   "level": "Lv 0",
+   "missing": false,
+   "name": "Spear",
+   "owned": true,
+   "who": ""
+  },
+  {
+   "kind": "WHIP",
+   "level": "Lv 1",
+   "missing": false,
+   "name": "Black Whip",
+   "owned": true,
+   "who": ""
+  },
+  {
+   "kind": "BOW",
+   "level": "Lv 0",
+   "missing": false,
+   "name": "Chobin's Bow",
+   "owned": true,
+   "who": "Girl"
+  },
+  {
+   "kind": "BOOMERANG",
+   "level": "Lv 1",
+   "missing": false,
+   "name": "Chakram",
+   "owned": true,
+   "who": "Sprite"
+  },
+  {
+   "kind": "JAVELIN",
+   "level": "",
+   "missing": true,
+   "name": "Not found",
+   "owned": false,
+   "who": ""
+  }
+ ],
+ "items": [
+  {
+   "count": 4,
+   "name": "Candy",
+   "none": false
+  },
+  {
+   "count": 3,
+   "name": "Chocolate",
+   "none": false
+  },
+  {
+   "count": 1,
+   "name": "Royal Jam",
+   "none": false
+  },
+  {
+   "count": 4,
+   "name": "Faerie Walnut",
+   "none": false
+  },
+  {
+   "count": 2,
+   "name": "Medical Herb",
+   "none": false
+  },
+  {
+   "count": 0,
+   "name": "Cup of Wishes",
+   "none": true
+  },
+  {
+   "count": 1,
+   "name": "Magic Rope",
+   "none": false
+  },
+  {
+   "count": 1,
+   "name": "Flammie Drum",
+   "none": false
+  }
+ ],
+ "seedCount": 3,
+ "seedText": "3/8",
+ "seeds": [
+  {
+   "has": true,
+   "name": "Water"
+  },
+  {
+   "has": true,
+   "name": "Earth"
+  },
+  {
+   "has": true,
+   "name": "Wind"
+  },
+  {
+   "has": false,
+   "name": "Fire"
+  },
+  {
+   "has": false,
+   "name": "Light"
+  },
+  {
+   "has": false,
+   "name": "Dark"
+  },
+  {
+   "has": false,
+   "name": "Moon"
+  },
+  {
+   "has": false,
+   "name": "Tree"
   }
  ],
  "detail": {
-  "maxMp": 0,
-  "magic": {},
-  "maxHp": 342,
-  "level": 18,
-  "hasMp": false,
+  "color": "#d9634c",
   "combat": [
    {
     "name": "Attack",
-    "value": 112
+    "value": 0
    },
    {
     "name": "Defense",
-    "value": 96
+    "value": 0
    },
    {
     "name": "Magic def.",
-    "value": 61
+    "value": 0
    },
    {
     "name": "Hit",
-    "value": "84%"
+    "value": "0%"
    },
    {
     "name": "Evade",
-    "value": "12%"
+    "value": "0%"
    }
   ],
+  "exp": 12345,
+  "gear": [
+   {
+    "name": "Steel Cap",
+    "slot": "Head"
+   },
+   {
+    "name": "Chain Vest",
+    "slot": "Body"
+   },
+   {
+    "name": "Power Wrist",
+    "slot": "Arms"
+   }
+  ],
+  "grid": {
+   "cells": [
+    {
+     "on": true
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    },
+    {
+     "on": false
+    }
+   ],
+   "text": "Charges in, attacks at once"
+  },
   "hasMagic": false,
-  "exp": 12840,
-  "color": "#d9634c",
-  "role": "Sword",
-  "hp": 287,
-  "name": "Boy",
-  "weapons": [
-   {
-    "level": 2,
-    "name": "Glove",
-    "skill": 40,
-    "equipped": false,
-    "text": "Lv 2 · 40%"
-   },
-   {
-    "level": 4,
-    "name": "Sword",
-    "skill": 73,
-    "equipped": true,
-    "text": "Lv 4 · 73%"
-   },
-   {
-    "level": 2,
-    "name": "Axe",
-    "skill": 15,
-    "equipped": false,
-    "text": "Lv 2 · 15%"
-   },
-   {
-    "level": 3,
-    "name": "Spear",
-    "skill": 8,
-    "equipped": false,
-    "text": "Lv 3 · 8%"
-   },
-   {
-    "level": 1,
-    "name": "Whip",
-    "skill": 90,
-    "equipped": false,
-    "text": "Lv 1 · 90%"
-   },
-   {
-    "level": 2,
-    "name": "Bow",
-    "skill": 33,
-    "equipped": false,
-    "text": "Lv 2 · 33%"
-   },
-   {
-    "level": 1,
-    "name": "Boomerang",
-    "skill": 0,
-    "equipped": false,
-    "text": "Lv 1 · 0%"
-   },
-   {
-    "level": 1,
-    "name": "Javelin",
-    "skill": 52,
-    "equipped": false,
-    "text": "Lv 1 · 52%"
-   }
-  ],
+  "hasMp": false,
+  "hp": 220,
+  "level": 18,
+  "magic": [],
+  "maxHp": 260,
+  "maxMp": 0,
   "mp": 0,
+  "name": "Boy",
+  "role": "Sword",
   "stats": [
    {
     "name": "Strength",
-    "value": 31
+    "value": 10
    },
    {
     "name": "Agility",
-    "value": 24
+    "value": 11
    },
    {
     "name": "Constitution",
-    "value": 27
+    "value": 12
    },
    {
     "name": "Intelligence",
-    "value": 9
+    "value": 13
    },
    {
     "name": "Wisdom",
-    "value": 8
+    "value": 14
+   }
+  ],
+  "weapon": "Herald Sword",
+  "weapons": [
+   {
+    "equipped": false,
+    "level": 2,
+    "name": "Glove",
+    "skill": 0,
+    "text": "Lv 2 \u00b7 0%"
+   },
+   {
+    "equipped": true,
+    "level": 1,
+    "name": "Sword",
+    "skill": 55,
+    "text": "Lv 1 \u00b7 55%"
+   },
+   {
+    "equipped": false,
+    "level": 0,
+    "name": "Axe",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "equipped": false,
+    "level": 0,
+    "name": "Spear",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "equipped": false,
+    "level": 0,
+    "name": "Whip",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "equipped": false,
+    "level": 0,
+    "name": "Bow",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "equipped": false,
+    "level": 0,
+    "name": "Boomerang",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "equipped": false,
+    "level": 0,
+    "name": "Javelin",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
    }
   ]
  }

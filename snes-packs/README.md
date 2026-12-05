@@ -9,6 +9,15 @@ Companion packs for SNES Duo Plus. Each folder is one pack: zip the folder's **c
 | [`super-metroid-companion`](super-metroid-companion/) | Super Metroid (Japan, USA) `D63ED5F8`, (USA, Europe) (Virtual Console, Classic Mini, Switch Online) `45913E52` |
 | [`donkey-kong-country-2-companion`](donkey-kong-country-2-companion/) | Donkey Kong Country 2 (USA) `006364DB`, (USA) (Rev 1) `4E2D90F4`, (USA) (Rev 1) (Virtual Console) `46272B03`, (USA, Europe) (Rev 1) (Switch Online) `24AAE139` |
 
+What each shows (details and RAM addresses in each pack's `NOTES.md`):
+
+- **Secret of Mana**: the location, party HP/MP/levels, each hero's stats, gear and action grid, all armor
+  owned and who wears it, each weapon's forged form, consumables and Mana seeds, in tabs.
+- **Super Metroid**: four pages switched with L / R like the pause screen: the area map with Samus on it,
+  status (beams, suits, items, ammo), sectors (each area's items and bosses) and a mission log.
+- **Donkey Kong Country 2**: lives, coins, KONG letters, and each world's levels with their clear, bonus and
+  DK coin marks.
+
 The checksums are the No-Intro ones (libretro-database's `Nintendo - Super Nintendo Entertainment System.dat`).
 
 ## Installing
@@ -36,7 +45,8 @@ the pack for it.
 `mem.u8`, `mem.u16` and `mem.u32` read the SNES work RAM at `0x7E0000`-`0x7FFFFF` (the 128 KB of banks 7E
 and 7F; the first 8 KB also appears at `0x0000`-`0x1FFF` of banks 00-3F and 80-BF), and the cartridge's
 save RAM from `0x1000000`. The ROM, video memory and I/O registers can't be read, so a pack's tables
-(names, level lists) live in its own Lua files. These packs only read; none asks for `memory-write`.
+(names, level lists, Super Metroid's room maps) live in its own Lua files, and any picture is drawn from
+those with `gfx.tilemap` given Lua strings for tiles, map and palette. These packs only read; none asks for `memory-write`.
 
 ## Tests
 
