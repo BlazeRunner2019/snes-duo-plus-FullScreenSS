@@ -23,6 +23,11 @@ static const struct Region GB_REGIONS[] = {
     {0xFF80u, 0xFFFEu}, // HRAM
 };
 
+// Work RAM in banks 7E-7F only; cartridge RAM (the game's save) is out.
+static const struct Region SNES_REGIONS[] = {
+    {0x7E0000u, 0x7FFFFFu}, // WRAM
+};
+
 bool gbaduo_region_writable(int platform, uint32_t address, uint32_t size) {
     if (size == 0) {
         return false;
@@ -35,6 +40,9 @@ bool gbaduo_region_writable(int platform, uint32_t address, uint32_t size) {
     } else if (platform == GBADUO_BUS_GB) {
         regions = GB_REGIONS;
         count = sizeof(GB_REGIONS) / sizeof(GB_REGIONS[0]);
+    } else if (platform == GBADUO_BUS_SNES) {
+        regions = SNES_REGIONS;
+        count = sizeof(SNES_REGIONS) / sizeof(SNES_REGIONS[0]);
     } else {
         return false;
     }

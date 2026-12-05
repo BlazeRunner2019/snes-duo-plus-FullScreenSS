@@ -4,7 +4,7 @@
 // One rc_client lives for the whole app so the login survives between games.
 // rcheevos makes no network calls: server_call hands each request to Kotlin, which
 // answers through RaNative.serverResponse(handle, ...). Memory reads go through the
-// loaded mGBA core, so doFrame/loadGame must run on the emulator thread.
+// loaded SNES core (bus.h), so doFrame/loadGame must run on the emulator thread.
 //
 // Softcore only for now: the server demotes hardcore unlocks until RetroAchievements
 // has validated GBADuo's User-Agent, and hardcore would also have to block loading states.
@@ -16,7 +16,8 @@
 #include <string.h>
 #include <android/log.h>
 
-#include <mgba/core/core.h>
+#include "bus.h"
+#include "core_api.h"
 
 #include <rc_client.h>
 #include <rc_consoles.h>
@@ -26,8 +27,6 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
-extern struct mCore* gbaduo_active_core(void);
-extern const void* gbaduo_rom(size_t* size);
 
 static JavaVM* g_vm;
 static jclass g_bridge;               // RetroAchievements (callbacks)
@@ -78,12 +77,11 @@ static void clear_exception(JNIEnv* env) {
 
 // ---- rc_client callbacks ---------------------------------------------------------
 
-/** RA addresses -> real GBA/GB bus addresses, using rcheevos' own memory map per console. */
+/** RA addresses -> bus addresses (bus.h), using rcheevos' own memory map for the SNES. */
 static uint32_t read_memory(uint32_t address, uint8_t* buffer, uint32_t num_bytes, rc_client_t* client) {
     (void) client;
-    struct mCore* core = gbaduo_active_core();
     const rc_memory_regions_t* regions = rc_console_memory_regions(g_console);
-    if (!core || !regions) {
+    if (!gbaduo_core_loaded() || !regions) {
         return 0;
     }
     for (uint32_t i = 0; i < num_bytes; i++) {
@@ -92,7 +90,7 @@ static uint32_t read_memory(uint32_t address, uint8_t* buffer, uint32_t num_byte
         for (j = 0; j < regions->num_regions; j++) {
             const rc_memory_region_t* r = &regions->region[j];
             if (ra >= r->start_address && ra <= r->end_address) {
-                buffer[i] = (uint8_t) core->rawRead8(core, r->real_address + (ra - r->start_address), -1);
+                buffer[i] = gbaduo_bus_read8(r->real_address + (ra - r->start_address));
                 break;
             }
         }
@@ -222,17 +220,6 @@ static void event_handler(const rc_client_event_t* event, rc_client_t* client) {
     }
 }
 
-/** RA console id for the loaded core: GBA, or GB/GBC by the cartridge header's CGB flag. */
-static uint32_t console_for_core(struct mCore* core, const uint8_t* rom, size_t size) {
-    if (core->platform(core) == mPLATFORM_GBA) {
-        return RC_CONSOLE_GAMEBOY_ADVANCE;
-    }
-    if (size > 0x143 && (rom[0x143] & 0x80)) {
-        return RC_CONSOLE_GAMEBOY_COLOR;
-    }
-    return RC_CONSOLE_GAMEBOY;
-}
-
 // ---- RaNative ------------------------------------------------------------------------
 
 #define RA_NATIVE(name) Java_com_khumam_gbaduo_achievements_RaNative_##name
@@ -312,13 +299,12 @@ RA_NATIVE(logout)(JNIEnv* env, jobject thiz) {
 /** Identifies the loaded ROM by its RetroAchievements hash and starts a session. Emu thread. */
 JNIEXPORT jboolean JNICALL
 RA_NATIVE(loadGame)(JNIEnv* env, jobject thiz) {
-    struct mCore* core = gbaduo_active_core();
     size_t size = 0;
     const uint8_t* rom = gbaduo_rom(&size);
-    if (!g_client || !core || !rom || !size) {
+    if (!g_client || !gbaduo_core_loaded() || !rom || !size) {
         return JNI_FALSE;
     }
-    g_console = console_for_core(core, rom, size);
+    g_console = RC_CONSOLE_SUPER_NINTENDO;
     rc_client_begin_identify_and_load_game(g_client, g_console, NULL, rom, size, load_game_callback, NULL);
     return JNI_TRUE;
 }

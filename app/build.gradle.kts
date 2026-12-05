@@ -33,7 +33,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = if (singleScreen) "com.khumam.gbaduo.plus.ss" else "com.khumam.gbaduo.plus"
+        applicationId = if (singleScreen) "com.khumam.snesduo.plus.ss" else "com.khumam.snesduo.plus"
         minSdk = 30
         targetSdk = 35
         // Workflow builds count up within a version, so each one installs as an update over the last.

@@ -11,7 +11,7 @@ internal class TouchButtons(private val onChanged: (Int) -> Unit) {
         private set
 
     fun move(id: Int, mask: Int) {
-        pointers[id] = mask and 0x3ff
+        pointers[id] = mask and GbaKeys.ALL
         publish()
     }
 
@@ -34,7 +34,7 @@ internal class TouchButtons(private val onChanged: (Int) -> Unit) {
     }
 
     companion object {
-        /** Shared drawing/hit bounds; the transparent space between A/B is not a button. */
+        /** Shared drawing/hit bounds, A, B, X, Y in the SNES diamond; the transparent space between them is not a button. */
         fun faceBounds(width: Float, height: Float): List<Pair<Int, SingleScreenLayout.Rect>> {
             // Fit the portrait reference as one rigid shape. Window orientation
             // must not change the angle, spacing or relative button diameter.
@@ -42,10 +42,12 @@ internal class TouchButtons(private val onChanged: (Int) -> Unit) {
             val referenceHeight = referenceWidth * 1.1f / 1.2f
             val x = (width - referenceWidth) / 2
             val y = (height - referenceHeight) / 2
-            val size = min(referenceWidth * .43f, referenceHeight * .53f)
+            val size = min(referenceWidth * .32f, referenceHeight * .34f)
             fun at(cx: Float, cy: Float) = SingleScreenLayout.Rect(cx - size / 2, cy - size / 2, size, size)
-            return listOf(GbaKeys.A to at(x + referenceWidth * .76f, y + referenceHeight * .28f),
-                GbaKeys.B to at(x + referenceWidth * .25f, y + referenceHeight * .72f))
+            return listOf(GbaKeys.A to at(x + referenceWidth * .82f, y + referenceHeight * .5f),
+                GbaKeys.B to at(x + referenceWidth * .5f, y + referenceHeight * .82f),
+                GbaKeys.X to at(x + referenceWidth * .5f, y + referenceHeight * .18f),
+                GbaKeys.Y to at(x + referenceWidth * .18f, y + referenceHeight * .5f))
         }
 
         fun direction(x: Float, y: Float): Int {

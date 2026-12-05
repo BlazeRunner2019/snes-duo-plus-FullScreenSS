@@ -132,8 +132,13 @@ internal class TouchControlView(
                 dpad(canvas, unit)
             }
             Control.FACE -> for ((bit, rect) in faceButtons()) {
-                button(canvas, rect, if (bit == GbaKeys.A) "A" else "B", pointers.keys and bit != 0, true,
-                    rect.height() * .43f, if (bit == GbaKeys.A) SingleScreenSkin.RED else SingleScreenSkin.YELLOW)
+                val (label, color) = when (bit) {
+                    GbaKeys.A -> "A" to SingleScreenSkin.RED
+                    GbaKeys.B -> "B" to SingleScreenSkin.YELLOW
+                    GbaKeys.X -> "X" to SingleScreenSkin.BLUE
+                    else -> "Y" to SingleScreenSkin.GREEN
+                }
+                button(canvas, rect, label, pointers.keys and bit != 0, true, rect.height() * .43f, color)
             }
             Control.L, Control.R -> button(canvas, RectF(2f, height * .15f, width - 2f, height * .85f),
                 control.name, pointers.keys != 0, false, unit * .43f)

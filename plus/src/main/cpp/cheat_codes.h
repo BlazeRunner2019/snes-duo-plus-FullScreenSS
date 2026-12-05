@@ -21,4 +21,7 @@ typedef bool (*plus_cheat_emit)(void* user, const char* line);
 
 int plus_cheat_split(const char* code, bool gba, plus_cheat_emit emit, void* user);
 
+/** Whether snes9x takes [line] (one token from plus_cheat_split with gba false): see cheat_codes.c. */
+bool plus_snes_cheat_valid(const char* line);
+
 #endif

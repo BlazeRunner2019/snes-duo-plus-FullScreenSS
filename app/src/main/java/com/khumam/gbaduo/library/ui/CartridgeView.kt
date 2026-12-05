@@ -71,6 +71,7 @@ class CartridgeView @JvmOverloads constructor(
         Platform.GBA -> Pixel.PURPLE
         Platform.GBC -> Pixel.YELLOW
         Platform.GB -> Pixel.SCREEN
+        Platform.SNES -> Pixel.SCREEN
     }
 
     /** The label's header band: one of the brand accents, picked from the title so it's stable. */
@@ -80,6 +81,7 @@ class CartridgeView @JvmOverloads constructor(
         Platform.GBA -> "GAME BOY ADVANCE"
         Platform.GBC -> "GAME BOY COLOR"
         Platform.GB -> "GAME BOY"
+        Platform.SNES -> "SUPER NINTENDO"
     }
 
     override fun onDraw(canvas: Canvas) {

@@ -65,6 +65,7 @@ class LibretroArtworkProvider(
         Platform.GB -> "Nintendo - Game Boy"
         Platform.GBC -> "Nintendo - Game Boy Color"
         Platform.GBA -> "Nintendo - Game Boy Advance"
+        Platform.SNES -> "Nintendo - Super Nintendo Entertainment System"
     }) + "/Named_Boxarts/"
 
     companion object {

@@ -27,7 +27,7 @@ class LaunchActivity : Activity() {
     private fun handleIntent(incoming: Intent) {
         val request = runCatching { LauncherRomResolver.request(incoming) }.getOrNull()
         if (request == null) {
-            Toast.makeText(this, "Choose a supported ROM file: .gba, .gb, .gbc or .zip.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Choose a supported ROM file: .sfc, .smc or .zip.", Toast.LENGTH_LONG).show()
             finish()
             return
         }

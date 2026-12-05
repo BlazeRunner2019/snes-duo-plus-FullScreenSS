@@ -27,10 +27,12 @@ object KeyNames {
         else -> fallback(keyCode)
     }
 
-    /** What the GBA calls its buttons. */
+    /** What the SNES pad calls its buttons. */
     fun gameButton(bit: Int): String = when (bit) {
         GbaKeys.A -> "A"
         GbaKeys.B -> "B"
+        GbaKeys.X -> "X"
+        GbaKeys.Y -> "Y"
         GbaKeys.L -> "L"
         GbaKeys.R -> "R"
         GbaKeys.START -> "Start"

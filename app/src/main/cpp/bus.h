@@ -1,6 +1,6 @@
 // The emulated machine's memory as the Lua sandbox (script.c) sees it.
 //
-// The gbaduo_bus_* backend is core.c over mGBA in the app, and a fake RAM in the
+// The gbaduo_bus_* backend is core.c over the snes9x libretro core in the app, and a fake RAM in the
 // desktop test harness (app/src/test/native). The checked writes on top of it live in
 // memwrite.c, shared by both, so the harness tests the same rules the app enforces.
 
@@ -15,6 +15,7 @@ enum {
     GBADUO_BUS_NONE = 0, // no game loaded
     GBADUO_BUS_GBA = 1,
     GBADUO_BUS_GB = 2,   // GB and GBC
+    GBADUO_BUS_SNES = 3, // work RAM at 0x7E0000-0x7FFFFF (first 8 KB mirrored in banks 00-3F/80-BF), cartridge RAM from 0x1000000
 };
 
 // ---- backend -----------------------------------------------------------------

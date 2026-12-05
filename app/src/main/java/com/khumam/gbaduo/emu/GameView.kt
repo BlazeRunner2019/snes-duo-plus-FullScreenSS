@@ -214,7 +214,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         @Volatile var aspect = AspectRatio.ORIGINAL
         @Volatile var aspectOverride: AspectRatio? = null
         @Volatile var tiltShift = TiltShift.OFF
-        @Volatile var videoSize: Pair<Int, Int> = 240 to 160
+        @Volatile var videoSize: Pair<Int, Int> = NativeCore.FRAME_WIDTH to NativeCore.FRAME_HEIGHT
         @Volatile var zoomTracking = false
         @Volatile var zoomRequested = false
 
@@ -450,7 +450,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         }
 
         private fun pictureIsWide(): Boolean {
-            return frameWidth > WideView.FRAME_WIDTH || frameHeight > WideView.FRAME_HEIGHT
+            return frameWidth > NativeCore.FRAME_WIDTH || frameHeight > NativeCore.FRAME_HEIGHT
         }
 
         /** The screen as it is now, kept (only while a Wide view picture is up) for a zoom back out of it. */
@@ -491,10 +491,10 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             val fullW = size.width.toFloat()
             val fullH = size.height.toFloat()
             return floatArrayOf(
-                x + fullW * ((videoWidth - WideView.FRAME_WIDTH) / 2) / videoWidth,
-                y + fullH * ((videoHeight - WideView.FRAME_HEIGHT) / 2) / videoHeight,
-                fullW * WideView.FRAME_WIDTH / videoWidth,
-                fullH * WideView.FRAME_HEIGHT / videoHeight,
+                x + fullW * ((videoWidth - NativeCore.FRAME_WIDTH).coerceAtLeast(0) / 2) / videoWidth,
+                y + fullH * ((videoHeight - NativeCore.FRAME_HEIGHT).coerceAtLeast(0) / 2) / videoHeight,
+                fullW * minOf(NativeCore.FRAME_WIDTH, videoWidth) / videoWidth,
+                fullH * minOf(NativeCore.FRAME_HEIGHT, videoHeight) / videoHeight,
             )
         }
 

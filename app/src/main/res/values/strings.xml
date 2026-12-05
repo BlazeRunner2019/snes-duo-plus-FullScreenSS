@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">GBA Duo Plus</string>
+    <string name="app_name">SNES Duo Plus</string>
     <plurals name="no_roms">
         <item quantity="one">No .gba, .gb or .gbc files found in your folder</item>
         <item quantity="other">No .gba, .gb or .gbc files found in your %d folders</item>

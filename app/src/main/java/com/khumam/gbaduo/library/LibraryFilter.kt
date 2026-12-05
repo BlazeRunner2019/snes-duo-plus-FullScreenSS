@@ -28,9 +28,6 @@ object ShelfFilter {
         LibraryFilter.Recent,
         LibraryFilter.Favorites,
         LibraryFilter.Packs,
-        LibraryFilter.OfPlatform(Platform.GBA),
-        LibraryFilter.OfPlatform(Platform.GBC),
-        LibraryFilter.OfPlatform(Platform.GB),
     )
 
     /**

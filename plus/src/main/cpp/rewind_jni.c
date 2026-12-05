@@ -1,12 +1,8 @@
 #include <jni.h>
 #include <stdlib.h>
 
-#include <mgba/core/core.h>
-
+#include "core_api.h"
 #include "rewind_buffer.h"
-
-/* The running core, from core.c; NULL when no game is loaded. */
-extern struct mCore* gbaduo_active_core(void);
 
 /* About 18 minutes of single frames: the byte budget is normally reached first. */
 #define MAX_ENTRIES 65536
@@ -27,10 +23,9 @@ static void stop(void) {
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_RewindNative_start(JNIEnv* env, jobject thiz, jlong capacityBytes) {
     stop();
-    struct mCore* core = gbaduo_active_core();
-    if (!core || capacityBytes <= 0) return JNI_FALSE;
-    size_t size = core->stateSize(core);
-    g_frame = malloc(size);
+    if (!gbaduo_core_loaded() || capacityBytes <= 0) return JNI_FALSE;
+    size_t size = gbaduo_state_size();
+    g_frame = size ? malloc(size) : NULL;
     g_buffer = g_frame ? plus_rewind_create(size, (size_t) capacityBytes, MAX_ENTRIES) : NULL;
     if (!g_buffer) {
         stop();
@@ -52,20 +47,18 @@ Java_com_khumam_gbaduo_emu_RewindNative_clear(JNIEnv* env, jobject thiz) {
 
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_RewindNative_push(JNIEnv* env, jobject thiz) {
-    struct mCore* core = gbaduo_active_core();
-    if (!core || !g_buffer || core->stateSize(core) != g_size) return JNI_FALSE;
-    if (!core->saveState(core, g_frame)) return JNI_FALSE;
+    if (!g_buffer || gbaduo_state_size() != g_size) return JNI_FALSE;
+    if (!gbaduo_state_save(g_frame, g_size)) return JNI_FALSE;
     return plus_rewind_push(g_buffer, g_frame) ? JNI_TRUE : JNI_FALSE;
 }
 
 /* 0 nothing to go back to, 1 the oldest point (loaded again), 2 one point back; 0 also when the core refused the state. */
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_RewindNative_pop(JNIEnv* env, jobject thiz) {
-    struct mCore* core = gbaduo_active_core();
-    if (!core || !g_buffer || core->stateSize(core) != g_size) return PLUS_REWIND_EMPTY;
+    if (!g_buffer || gbaduo_state_size() != g_size) return PLUS_REWIND_EMPTY;
     int result = plus_rewind_pop(g_buffer, g_frame);
     if (result == PLUS_REWIND_EMPTY) return result;
-    if (!core->loadState(core, g_frame)) {
+    if (!gbaduo_state_load(g_frame, g_size)) {
         plus_rewind_clear(g_buffer);
         return PLUS_REWIND_EMPTY;
     }

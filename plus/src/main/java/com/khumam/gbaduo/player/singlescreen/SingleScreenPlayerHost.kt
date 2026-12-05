@@ -74,9 +74,9 @@ internal class SingleScreenPlayerHost(
         translationY = -32 * resources.displayMetrics.density
         indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.LTGRAY)
     }
-    private var gameAspect = 1.5f
-    private var nativeWidth = 240
-    private var nativeHeight = 160
+    private var gameAspect = com.khumam.gbaduo.emu.NativeCore.FRAME_WIDTH.toFloat() / com.khumam.gbaduo.emu.NativeCore.FRAME_HEIGHT
+    private var nativeWidth = com.khumam.gbaduo.emu.NativeCore.FRAME_WIDTH
+    private var nativeHeight = com.khumam.gbaduo.emu.NativeCore.FRAME_HEIGHT
     private var aspect = AspectRatio.ORIGINAL
     private var integerScaling = false
     private var wideView = false

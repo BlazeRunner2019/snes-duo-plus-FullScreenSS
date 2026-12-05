@@ -1751,6 +1751,12 @@ static void register_game(lua_State* L) {
         lua_pushinteger(L, gbaduo_bus_read8(0x014Cu));
         lua_setfield(L, -2, "version");
         lua_pushstring(L, cgb ? "gbc" : "gb");
+    } else if (platform == GBADUO_BUS_SNES) {
+        lua_pushliteral(L, "");
+        lua_setfield(L, -2, "title");
+        lua_pushinteger(L, 0);
+        lua_setfield(L, -2, "version");
+        lua_pushliteral(L, "snes");
     } else {
         lua_pushliteral(L, "");
         lua_setfield(L, -2, "title");

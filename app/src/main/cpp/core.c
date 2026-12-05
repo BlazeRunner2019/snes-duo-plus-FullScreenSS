@@ -1,607 +1,778 @@
+// The emulator core behind NativeCore: a small libretro frontend around the snes9x
+// libretro core (engine/snes9x), which is built as its own shared library
+// (libsnes9x_libretro.so) and opened with dlopen, the way RetroArch loads cores.
+//
+// One game at a time, process-global. Every NativeCore call that touches the core runs
+// on the emu thread, between frames.
+//
+// The picture is always 256x224 RGBA8888: SNES hi-res (512 wide) and interlaced (448 tall)
+// frames are blended down to it, so the app's screens and shaders keep one size.
+// The audio is resampled from the core's rate to whatever AudioOut asks for.
+
 #include <jni.h>
-#include <fcntl.h>
+#include <dlfcn.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <android/log.h>
 
-#include <mgba/core/config.h>
-#include <mgba/core/core.h>
-#include <mgba/core/blip_buf.h>
-#include <mgba/core/serialize.h>
-#include <mgba/gba/core.h>
-#include <mgba-util/vfs.h>
+#include "libretro.h"
 
 #include "bus.h"
-#include "layers.h"
+#include "core_api.h"
 #include "script.h"
 #include "wide.h"
 
-#define LOG_TAG "GBADuoCore"
+#define LOG_TAG "SNESDuoCore"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
-#define AUDIO_SAMPLE_RATE 32768
+#define CORE_LIBRARY "libsnes9x_libretro.so"
 
-/* Frames the margins stay as last painted once the world stops matching, before they go black. */
-#define WIDE_FREEZE_FRAMES 30
+#define FRAME_W GBADUO_FRAME_W
+#define FRAME_H GBADUO_FRAME_H
 
-struct GbaDuoState {
-    struct mCore* core;
-    color_t* videoBuffer;
-    size_t videoBufferBytes;
-    unsigned videoWidth;
-    unsigned videoHeight;
-    /* Wide view (GBA only): the frame sits [wideLeft] columns and [wideTop] rows into a [videoWidth] x [videoHeight] picture
-     * (the middle, unless a map edge is near: see wide_clamp_frame). */
-    unsigned wideLeft;
-    unsigned wideTop;
-    struct WideGate wideGate;
-    float wideMatch;
-    bool wideBlank;           /* the margins are already zeroed */
-    unsigned wideHiddenFrames; /* frames in a row the gate kept the margins from being repainted */
-    float wideCoverage;       /* share of the margin area inside the map (see wide_coverage) */
-    unsigned wideProbeW, wideProbeH; /* at 240x160: the size Wide view would draw, for [probe_wide]; 0 = not wanted */
-    int wideErrorLogCountdown;
-    void* romBuffer;
-    size_t romSize;
+/* SNES work RAM on the bus (see bus.h): banks 7E-7F, and its first 8 KB mirrored in banks 00-3F / 80-BF. */
+#define WRAM_BASE 0x7E0000u
+#define WRAM_SIZE 0x20000u
+/* Cartridge (save) RAM and SA-1 I-RAM, outside the SNES's own 24-bit space, where RetroAchievements puts them. */
+#define SRAM_BASE 0x1000000u
+#define SRAM_MAX 0x80000u
+
+/* SRAM is compared with what's on disk this often and written when the game changed it. */
+#define SAVE_FLUSH_FRAMES 60
+
+#define AUDIO_IN_CAP 16384 /* stereo frames waiting to be resampled */
+
+struct LibretroApi {
+    void* handle;
+    void (*init)(void);
+    void (*deinit)(void);
+    unsigned (*api_version)(void);
+    void (*get_system_av_info)(struct retro_system_av_info*);
+    void (*set_environment)(retro_environment_t);
+    void (*set_video_refresh)(retro_video_refresh_t);
+    void (*set_audio_sample)(retro_audio_sample_t);
+    void (*set_audio_sample_batch)(retro_audio_sample_batch_t);
+    void (*set_input_poll)(retro_input_poll_t);
+    void (*set_input_state)(retro_input_state_t);
+    void (*set_controller_port_device)(unsigned, unsigned);
+    void (*reset)(void);
+    void (*run)(void);
+    size_t (*serialize_size)(void);
+    bool (*serialize)(void*, size_t);
+    bool (*unserialize)(const void*, size_t);
+    void (*cheat_reset)(void);
+    void (*cheat_set)(unsigned, bool, const char*);
+    bool (*load_game)(const struct retro_game_info*);
+    void (*unload_game)(void);
+    void* (*get_memory_data)(unsigned);
+    size_t (*get_memory_size)(unsigned);
 };
 
-static struct GbaDuoState g_state;
+struct CoreState {
+    bool loaded;
+    struct LibretroApi api;
+    enum retro_pixel_format pixelFormat;
+    uint32_t* video;              /* FRAME_W x FRAME_H, RGBA8888 */
+    uint8_t* rom;                 /* the ROM as loaded (copier header included), for hashing */
+    size_t romSize;
+    uint32_t crc32;               /* of the ROM without a copier header */
+    char savePath[1024];
+    char systemDir[1024];
+    uint8_t* sramShadow;          /* SRAM as last written to [savePath] */
+    size_t sramSize;
+    unsigned framesSinceFlush;
+    uint64_t frameCounter;
+    uint32_t keys;                /* GbaKeys bits for this frame */
+    double sampleRate;            /* what the core produces */
+    double fps;
+    double outRate;               /* what AudioOut asked for */
+};
 
-/* While the picture is bigger than the game's frame, mGBA draws the frame here and paint_wide_margins() puts it into the picture. */
-static color_t g_wideStage[WIDE_FRAME_W * WIDE_FRAME_H];
+static struct CoreState g;
 
-/** The loaded ROM's bytes (for achievements.c's RetroAchievements hash); NULL when none. */
-const void* gbaduo_rom(size_t* size) {
-    if (size) {
-        *size = g_state.core ? g_state.romSize : 0;
+static int16_t g_audioIn[AUDIO_IN_CAP * 2];
+static int g_audioInFrames;
+static double g_audioPos;
+
+/* ---- ROM facts ---------------------------------------------------------------------------- */
+
+static uint32_t crc32_of(const uint8_t* data, size_t size) {
+    static uint32_t table[256];
+    static bool ready;
+    if (!ready) {
+        for (uint32_t i = 0; i < 256; i++) {
+            uint32_t c = i;
+            for (int k = 0; k < 8; k++) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            table[i] = c;
+        }
+        ready = true;
     }
-    return g_state.core ? g_state.romBuffer : NULL;
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < size; i++) crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
+    return crc ^ 0xFFFFFFFFu;
 }
 
-/** Used by script.c's mem.* Lua API; NULL when no ROM is loaded. */
-struct mCore* gbaduo_active_core(void) {
-    return g_state.core;
+/* A copier (SMC/SWC) header is 512 bytes in front of a ROM whose size is otherwise a multiple of 1 KB. */
+static size_t copier_header_size(size_t size) {
+    return (size % 1024) == 512 ? 512 : 0;
 }
 
-/* ---- bus.h backend: script.c's mem.* and gfx.* go through these ---------------- */
+/* ---- libretro callbacks -------------------------------------------------------------------- */
+
+static void core_log(enum retro_log_level level, const char* fmt, ...) {
+    char line[512];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(line, sizeof(line), fmt, args);
+    va_end(args);
+    int priority = level >= RETRO_LOG_ERROR ? ANDROID_LOG_ERROR
+        : level == RETRO_LOG_WARN ? ANDROID_LOG_WARN
+        : level == RETRO_LOG_INFO ? ANDROID_LOG_INFO : ANDROID_LOG_DEBUG;
+    __android_log_print(priority, "snes9x", "%s", line);
+}
+
+static void apply_av_info(const struct retro_system_av_info* info) {
+    if (info->timing.sample_rate > 1000.0) g.sampleRate = info->timing.sample_rate;
+    if (info->timing.fps > 1.0) g.fps = info->timing.fps;
+}
+
+static bool environment(unsigned cmd, void* data) {
+    switch (cmd) {
+    case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: {
+        enum retro_pixel_format format = *(const enum retro_pixel_format*) data;
+        if (format != RETRO_PIXEL_FORMAT_RGB565 && format != RETRO_PIXEL_FORMAT_XRGB8888 &&
+            format != RETRO_PIXEL_FORMAT_0RGB1555) {
+            return false;
+        }
+        g.pixelFormat = format;
+        return true;
+    }
+    case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+        ((struct retro_log_callback*) data)->log = core_log;
+        return true;
+    case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+    case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+        *(const char**) data = g.systemDir[0] ? g.systemDir : NULL;
+        return g.systemDir[0] != '\0';
+    case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+        return true;
+    case RETRO_ENVIRONMENT_GET_CAN_DUPE:
+        *(bool*) data = true;
+        return true;
+    case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
+        apply_av_info((const struct retro_system_av_info*) data);
+        return true;
+    case RETRO_ENVIRONMENT_SET_GEOMETRY:
+    case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
+    case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
+    case RETRO_ENVIRONMENT_SET_SUBSYSTEM_INFO:
+    case RETRO_ENVIRONMENT_SET_VARIABLES:
+    case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY:
+    case RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL:
+    case RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS:
+    case RETRO_ENVIRONMENT_SET_MEMORY_MAPS:
+    case RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS:
+        return true;
+    case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+        *(bool*) data = false;
+        return true;
+    default:
+        /* Core options stay at their defaults; everything else is unsupported. */
+        return false;
+    }
+}
+
+static inline uint32_t rgba(uint32_t r8, uint32_t g8, uint32_t b8) {
+    return 0xFF000000u | (b8 << 16) | (g8 << 8) | r8;
+}
+
+static inline uint32_t pixel_at(const uint8_t* row, unsigned x) {
+    switch (g.pixelFormat) {
+    case RETRO_PIXEL_FORMAT_XRGB8888: {
+        uint32_t p = ((const uint32_t*) row)[x];
+        return rgba((p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF);
+    }
+    case RETRO_PIXEL_FORMAT_0RGB1555: {
+        uint32_t p = ((const uint16_t*) row)[x];
+        uint32_t r = (p >> 10) & 0x1F, gr = (p >> 5) & 0x1F, b = p & 0x1F;
+        return rgba((r << 3) | (r >> 2), (gr << 3) | (gr >> 2), (b << 3) | (b >> 2));
+    }
+    default: {
+        uint32_t p = ((const uint16_t*) row)[x];
+        uint32_t r = (p >> 11) & 0x1F, gr = (p >> 5) & 0x3F, b = p & 0x1F;
+        return rgba((r << 3) | (r >> 2), (gr << 2) | (gr >> 4), (b << 3) | (b >> 2));
+    }
+    }
+}
+
+/* The mean of two RGBA pixels, per channel. */
+static inline uint32_t blend(uint32_t a, uint32_t b) {
+    return (((a ^ b) & 0xFEFEFEFEu) >> 1) + (a & b);
+}
+
+static void video_refresh(const void* data, unsigned width, unsigned height, size_t pitch) {
+    if (!data || !g.video || width == 0 || height == 0) return; /* a duplicate frame: keep the last one */
+    bool hires = width >= FRAME_W * 2;
+    bool interlaced = height >= FRAME_H * 2;
+    unsigned rows = interlaced ? height / 2 : height;
+    if (rows > FRAME_H) rows = FRAME_H;
+    unsigned cols = hires ? width / 2 : width;
+    if (cols > FRAME_W) cols = FRAME_W;
+    const uint8_t* base = (const uint8_t*) data;
+    for (unsigned y = 0; y < rows; y++) {
+        uint32_t* out = g.video + (size_t) y * FRAME_W;
+        const uint8_t* line = base + (size_t) (interlaced ? y * 2 : y) * pitch;
+        const uint8_t* next = interlaced ? line + pitch : NULL;
+        for (unsigned x = 0; x < cols; x++) {
+            uint32_t p;
+            if (hires) {
+                p = blend(pixel_at(line, x * 2), pixel_at(line, x * 2 + 1));
+                if (next) p = blend(p, blend(pixel_at(next, x * 2), pixel_at(next, x * 2 + 1)));
+            } else {
+                p = pixel_at(line, x);
+                if (next) p = blend(p, pixel_at(next, x));
+            }
+            out[x] = p;
+        }
+        for (unsigned x = cols; x < FRAME_W; x++) out[x] = 0xFF000000u;
+    }
+    for (unsigned y = rows; y < FRAME_H; y++) {
+        uint32_t* out = g.video + (size_t) y * FRAME_W;
+        for (unsigned x = 0; x < FRAME_W; x++) out[x] = 0xFF000000u;
+    }
+}
+
+static size_t audio_batch(const int16_t* data, size_t frames) {
+    if (frames > AUDIO_IN_CAP) {
+        data += (frames - AUDIO_IN_CAP) * 2;
+        frames = AUDIO_IN_CAP;
+    }
+    if (g_audioInFrames + (int) frames > AUDIO_IN_CAP) {
+        /* Nobody is reading (paused speaker, fast-forward): drop the oldest. */
+        int drop = g_audioInFrames + (int) frames - AUDIO_IN_CAP;
+        memmove(g_audioIn, g_audioIn + drop * 2, (size_t) (g_audioInFrames - drop) * 2 * sizeof(int16_t));
+        g_audioInFrames -= drop;
+        g_audioPos = 0.0;
+    }
+    memcpy(g_audioIn + g_audioInFrames * 2, data, frames * 2 * sizeof(int16_t));
+    g_audioInFrames += (int) frames;
+    return frames;
+}
+
+static void audio_sample(int16_t left, int16_t right) {
+    int16_t frame[2] = {left, right};
+    audio_batch(frame, 1);
+}
+
+static void input_poll(void) {}
+
+/* GbaKeys bit for each RETRO_DEVICE_ID_JOYPAD_* id (B, Y, SELECT, START, UP, DOWN, LEFT, RIGHT, A, X, L, R). */
+static const uint32_t JOYPAD_BITS[12] = {
+    GBADUO_KEY_B, GBADUO_KEY_Y, GBADUO_KEY_SELECT, GBADUO_KEY_START,
+    GBADUO_KEY_UP, GBADUO_KEY_DOWN, GBADUO_KEY_LEFT, GBADUO_KEY_RIGHT,
+    GBADUO_KEY_A, GBADUO_KEY_X, GBADUO_KEY_L, GBADUO_KEY_R,
+};
+
+static int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
+    (void) index;
+    if (port != 0 || (device & RETRO_DEVICE_MASK) != RETRO_DEVICE_JOYPAD) return 0;
+    if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {
+        int16_t mask = 0;
+        for (unsigned i = 0; i < 12; i++) {
+            if (g.keys & JOYPAD_BITS[i]) mask |= (int16_t) (1 << i);
+        }
+        return mask;
+    }
+    return id < 12 && (g.keys & JOYPAD_BITS[id]) ? 1 : 0;
+}
+
+/* ---- the core library ---------------------------------------------------------------------- */
+
+static bool open_core(struct LibretroApi* api) {
+    memset(api, 0, sizeof(*api));
+    api->handle = dlopen(CORE_LIBRARY, RTLD_NOW | RTLD_LOCAL);
+    if (!api->handle) {
+        LOGE("dlopen %s: %s", CORE_LIBRARY, dlerror());
+        return false;
+    }
+#define SYM(field, name) \
+    do { \
+        *(void**) (&api->field) = dlsym(api->handle, name); \
+        if (!api->field) { LOGE("missing %s", name); dlclose(api->handle); api->handle = NULL; return false; } \
+    } while (0)
+    SYM(init, "retro_init");
+    SYM(deinit, "retro_deinit");
+    SYM(api_version, "retro_api_version");
+    SYM(get_system_av_info, "retro_get_system_av_info");
+    SYM(set_environment, "retro_set_environment");
+    SYM(set_video_refresh, "retro_set_video_refresh");
+    SYM(set_audio_sample, "retro_set_audio_sample");
+    SYM(set_audio_sample_batch, "retro_set_audio_sample_batch");
+    SYM(set_input_poll, "retro_set_input_poll");
+    SYM(set_input_state, "retro_set_input_state");
+    SYM(set_controller_port_device, "retro_set_controller_port_device");
+    SYM(reset, "retro_reset");
+    SYM(run, "retro_run");
+    SYM(serialize_size, "retro_serialize_size");
+    SYM(serialize, "retro_serialize");
+    SYM(unserialize, "retro_unserialize");
+    SYM(cheat_reset, "retro_cheat_reset");
+    SYM(cheat_set, "retro_cheat_set");
+    SYM(load_game, "retro_load_game");
+    SYM(unload_game, "retro_unload_game");
+    SYM(get_memory_data, "retro_get_memory_data");
+    SYM(get_memory_size, "retro_get_memory_size");
+#undef SYM
+    if (api->api_version() != RETRO_API_VERSION) {
+        LOGE("libretro API %u, expected %u", api->api_version(), RETRO_API_VERSION);
+        dlclose(api->handle);
+        api->handle = NULL;
+        return false;
+    }
+    return true;
+}
+
+static void* sram(size_t* size) {
+    if (!g.loaded) { *size = 0; return NULL; }
+    void* data = g.api.get_memory_data(RETRO_MEMORY_SAVE_RAM);
+    *size = data ? g.api.get_memory_size(RETRO_MEMORY_SAVE_RAM) : 0;
+    if (*size > SRAM_MAX) *size = SRAM_MAX;
+    return *size ? data : NULL;
+}
+
+static uint8_t* wram(void) {
+    if (!g.loaded) return NULL;
+    if (g.api.get_memory_size(RETRO_MEMORY_SYSTEM_RAM) < WRAM_SIZE) return NULL;
+    return (uint8_t*) g.api.get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+}
+
+static void read_save_file(void) {
+    size_t size = 0;
+    uint8_t* data = sram(&size);
+    if (!data) return;
+    FILE* file = fopen(g.savePath, "rb");
+    if (file) {
+        size_t n = fread(data, 1, size, file);
+        fclose(file);
+        if (n < size) LOGI("save file has %zu of %zu bytes", n, size);
+    }
+    g.sramShadow = malloc(size);
+    if (g.sramShadow) {
+        memcpy(g.sramShadow, data, size);
+        g.sramSize = size;
+    }
+}
+
+/* Writes SRAM to the save file when it differs from what was written last (or [force]). */
+static void flush_save(bool force) {
+    size_t size = 0;
+    uint8_t* data = sram(&size);
+    if (!data || !g.sramShadow || size != g.sramSize) return;
+    if (!force && memcmp(data, g.sramShadow, size) == 0) return;
+    char partial[1100];
+    snprintf(partial, sizeof(partial), "%s.part", g.savePath);
+    FILE* file = fopen(partial, "wb");
+    if (!file) {
+        LOGE("cannot write %s", partial);
+        return;
+    }
+    bool ok = fwrite(data, 1, size, file) == size;
+    ok = fclose(file) == 0 && ok;
+    if (ok && rename(partial, g.savePath) == 0) {
+        memcpy(g.sramShadow, data, size);
+    } else {
+        remove(partial);
+        LOGE("save file not written");
+    }
+}
+
+/* ---- core_api.h: what rewind, cheats and achievements use ---------------------------------- */
+
+bool gbaduo_core_loaded(void) {
+    return g.loaded;
+}
+
+const void* gbaduo_rom(size_t* size) {
+    if (size) *size = g.loaded ? g.romSize : 0;
+    return g.loaded ? g.rom : NULL;
+}
+
+size_t gbaduo_state_size(void) {
+    return g.loaded ? g.api.serialize_size() : 0;
+}
+
+bool gbaduo_state_save(void* buffer, size_t size) {
+    return g.loaded && g.api.serialize(buffer, size);
+}
+
+bool gbaduo_state_load(const void* buffer, size_t size) {
+    return g.loaded && g.api.unserialize(buffer, size);
+}
+
+void gbaduo_cheats_reset(void) {
+    if (g.loaded) g.api.cheat_reset();
+}
+
+void gbaduo_cheat_set(unsigned index, bool enabled, const char* code) {
+    if (g.loaded && code && code[0]) g.api.cheat_set(index, enabled, code);
+}
+
+/* ---- bus.h backend: script.c's mem.*, achievements and Studio go through these ------------- */
 
 int gbaduo_bus_platform(void) {
-    if (!g_state.core) {
-        return GBADUO_BUS_NONE;
+    return g.loaded ? GBADUO_BUS_SNES : GBADUO_BUS_NONE;
+}
+
+static uint8_t* bus_byte(uint32_t address) {
+    if (!g.loaded) return NULL;
+    if (address >= WRAM_BASE && address < WRAM_BASE + WRAM_SIZE) {
+        uint8_t* ram = wram();
+        return ram ? ram + (address - WRAM_BASE) : NULL;
     }
-    return g_state.core->platform(g_state.core) == mPLATFORM_GBA ? GBADUO_BUS_GBA : GBADUO_BUS_GB;
+    uint32_t bank = (address >> 16) & 0xFF;
+    if (address < 0x1000000u && (bank <= 0x3F || (bank >= 0x80 && bank <= 0xBF)) && (address & 0xFFFF) < 0x2000) {
+        uint8_t* ram = wram();
+        return ram ? ram + (address & 0x1FFF) : NULL;
+    }
+    if (address >= SRAM_BASE && address < SRAM_BASE + SRAM_MAX) {
+        size_t size = 0;
+        uint8_t* data = sram(&size);
+        return data && address - SRAM_BASE < size ? data + (address - SRAM_BASE) : NULL;
+    }
+    return NULL;
 }
 
 uint8_t gbaduo_bus_read8(uint32_t address) {
-    return g_state.core ? (uint8_t) g_state.core->rawRead8(g_state.core, address, -1) : 0;
+    uint8_t* p = bus_byte(address);
+    return p ? *p : 0;
 }
 
 uint16_t gbaduo_bus_read16(uint32_t address) {
-    return g_state.core ? (uint16_t) g_state.core->rawRead16(g_state.core, address, -1) : 0;
+    return (uint16_t) (gbaduo_bus_read8(address) | (gbaduo_bus_read8(address + 1) << 8));
 }
 
 uint32_t gbaduo_bus_read32(uint32_t address) {
-    return g_state.core ? (uint32_t) g_state.core->rawRead32(g_state.core, address, -1) : 0;
-}
-
-/* mGBA names a GBA game "AGB-BPRE"; the app (library, manifests, the docs' `game.code`) uses the bare "BPRE".
- * GB / GBC codes keep their "DMG-" / "CGB-" prefix, as manifests write them. */
-static void game_code(char out[9]) {
-    memset(out, 0, 9);
-    if (!g_state.core) return;
-    g_state.core->getGameCode(g_state.core, out);
-    out[8] = '\0';
-    if (memcmp(out, "AGB-", 4) == 0) {
-        memmove(out, out + 4, 5);
-    }
+    return (uint32_t) gbaduo_bus_read16(address) | ((uint32_t) gbaduo_bus_read16(address + 2) << 16);
 }
 
 void gbaduo_bus_game_code(char out[9]) {
-    game_code(out);
+    memset(out, 0, 9);
 }
 
 uint32_t gbaduo_bus_crc32(void) {
-    uint32_t crc = 0;
-    if (g_state.core) {
-        g_state.core->checksum(g_state.core, &crc, mCHECKSUM_CRC32);
-    }
-    return crc;
+    return g.loaded ? g.crc32 : 0;
 }
 
-/* Unchecked: only memwrite.c calls this, after its region check. Runs on the emu
- * thread between frames (script.c's actions), so it never races mGBA. */
+/* Unchecked: only memwrite.c calls this, after its region check. */
 void gbaduo_bus_write8(uint32_t address, uint8_t value) {
-    if (g_state.core) {
-        g_state.core->rawWrite8(g_state.core, address, -1, value);
-    }
+    uint8_t* p = bus_byte(address);
+    if (p) *p = value;
+}
+
+/* ---- NativeCore ---------------------------------------------------------------------------- */
+
+static void reset_state(void) {
+    free(g.video);
+    free(g.rom);
+    free(g.sramShadow);
+    memset(&g, 0, sizeof(g));
+    g_audioInFrames = 0;
+    g_audioPos = 0.0;
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_load(JNIEnv* env, jobject thiz, jbyteArray rom, jstring savePath) {
-    if (g_state.core) {
-        return JNI_FALSE;
-    }
+    if (g.loaded) return JNI_FALSE;
+    reset_state();
 
     jsize romSize = (*env)->GetArrayLength(env, rom);
-    void* romBuffer = malloc((size_t) romSize);
-    if (!romBuffer) {
+    g.rom = romSize > 0 ? malloc((size_t) romSize) : NULL;
+    g.video = calloc((size_t) FRAME_W * FRAME_H, sizeof(uint32_t));
+    if (!g.rom || !g.video) {
+        reset_state();
         return JNI_FALSE;
     }
-    (*env)->GetByteArrayRegion(env, rom, 0, romSize, (jbyte*) romBuffer);
+    (*env)->GetByteArrayRegion(env, rom, 0, romSize, (jbyte*) g.rom);
+    g.romSize = (size_t) romSize;
+    size_t skip = copier_header_size(g.romSize);
+    g.crc32 = crc32_of(g.rom + skip, g.romSize - skip);
+    for (size_t i = 0; i < (size_t) FRAME_W * FRAME_H; i++) g.video[i] = 0xFF000000u;
 
-    // mCoreFindVF picks the GBA or GB core (the GB core also runs GBC) from the ROM itself.
-    struct VFile* romFile = VFileFromMemory(romBuffer, (size_t) romSize);
-    struct mCore* core = romFile ? mCoreFindVF(romFile) : NULL;
-    if (!core) {
-        LOGE("not a GBA/GB/GBC ROM");
-        if (romFile) {
-            romFile->close(romFile);
-        }
-        free(romBuffer);
+    const char* path = (*env)->GetStringUTFChars(env, savePath, NULL);
+    snprintf(g.savePath, sizeof(g.savePath), "%s", path ? path : "");
+    if (path) (*env)->ReleaseStringUTFChars(env, savePath, path);
+    snprintf(g.systemDir, sizeof(g.systemDir), "%s", g.savePath);
+    char* slash = strrchr(g.systemDir, '/');
+    if (slash) *slash = '\0'; else g.systemDir[0] = '\0';
+
+    if (!open_core(&g.api)) {
+        reset_state();
         return JNI_FALSE;
     }
+    g.pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
+    g.api.set_environment(environment);
+    g.api.set_video_refresh(video_refresh);
+    g.api.set_audio_sample(audio_sample);
+    g.api.set_audio_sample_batch(audio_batch);
+    g.api.set_input_poll(input_poll);
+    g.api.set_input_state(input_state);
+    g.api.init();
 
-    mCoreInitConfig(core, NULL);
-    core->init(core);
-
-    // Super Game Boy borders default to on, which would turn SGB-enhanced games' output
-    // into 256x224 with a frame around it. Keep every GB/GBC game at its native 160x144.
-    // reloadConfigOption touches only this option (a full mCoreLoadConfig would also
-    // apply the config's unset volume of 0 and mute the GB core). No-op on GBA.
-    mCoreConfigSetIntValue(&core->config, "sgb.borders", 0);
-    core->reloadConfigOption(core, "sgb.borders", NULL);
-
-    unsigned videoWidth = 0;
-    unsigned videoHeight = 0;
-    core->desiredVideoDimensions(core, &videoWidth, &videoHeight);
-    /* A GBA game's buffer has room for the biggest wide view; the frame itself stays 240x160 until setWide. */
-    bool gba = core->platform(core) == mPLATFORM_GBA;
-    size_t bufferBytes = (size_t) (gba ? WIDE_MAX_W : videoWidth) * (gba ? WIDE_MAX_H : videoHeight) * sizeof(color_t);
-    color_t* videoBuffer = calloc(1, bufferBytes);
-    if (!videoBuffer) {
-        mCoreConfigDeinit(&core->config);
-        core->deinit(core);
-        romFile->close(romFile);
-        free(romBuffer);
+    struct retro_game_info game = {
+        .path = NULL,
+        .data = g.rom,
+        .size = g.romSize,
+        .meta = NULL,
+    };
+    if (!g.api.load_game(&game)) {
+        LOGE("not a SNES ROM the core can run");
+        g.api.deinit();
+        dlclose(g.api.handle);
+        reset_state();
         return JNI_FALSE;
     }
-    core->setVideoBuffer(core, videoBuffer, videoWidth);
+    g.api.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
 
-    if (!core->loadROM(core, romFile)) {
-        LOGE("loadROM failed");
-        mCoreConfigDeinit(&core->config);
-        core->deinit(core); // owns (and closes) romFile once loadROM has seen it
-        free(videoBuffer);
-        free(romBuffer);
-        return JNI_FALSE;
-    }
-
-    const char* savePathChars = (*env)->GetStringUTFChars(env, savePath, NULL);
-    struct VFile* saveFile = VFileOpen(savePathChars, O_RDWR | O_CREAT);
-    (*env)->ReleaseStringUTFChars(env, savePath, savePathChars);
-    if (saveFile) {
-        core->loadSave(core, saveFile);
-    }
-
-    core->reset(core);
-
-    blip_set_rates(core->getAudioChannel(core, 0), core->frequency(core), AUDIO_SAMPLE_RATE);
-    blip_set_rates(core->getAudioChannel(core, 1), core->frequency(core), AUDIO_SAMPLE_RATE);
-    core->setAudioBufferSize(core, 2048);
-
-    g_state.core = core;
-    g_state.videoBuffer = videoBuffer;
-    g_state.videoBufferBytes = bufferBytes;
-    g_state.videoWidth = videoWidth;
-    g_state.videoHeight = videoHeight;
-    g_state.romBuffer = romBuffer;
-    g_state.romSize = (size_t) romSize;
+    struct retro_system_av_info av;
+    memset(&av, 0, sizeof(av));
+    g.api.get_system_av_info(&av);
+    g.sampleRate = 32040.0;
+    g.fps = 60.0988;
+    apply_av_info(&av);
+    g.outRate = 48000.0;
+    g.loaded = true;
+    read_save_file();
+    LOGI("loaded: %zu bytes, crc32 %08X, %.4f fps, %.0f Hz", g.romSize, g.crc32, g.fps, g.sampleRate);
     return JNI_TRUE;
-}
-
-/* ---- wide view: the margins beside the frame, from game.lua's wide() ---------- */
-
-static void blank_wide_margins(void) {
-    unsigned width = g_state.videoWidth;
-    unsigned left = g_state.wideLeft;
-    unsigned top = g_state.wideTop;
-    unsigned right = width - WIDE_FRAME_W - left;
-    for (unsigned row = 0; row < g_state.videoHeight; row++) {
-        color_t* line = g_state.videoBuffer + (size_t) row * width;
-        if (row < top || row >= top + WIDE_FRAME_H) {
-            memset(line, 0, width * sizeof(color_t));
-        } else {
-            memset(line, 0, left * sizeof(color_t));
-            memset(line + left + WIDE_FRAME_W, 0, right * sizeof(color_t));
-        }
-    }
-    g_state.wideBlank = true;
-}
-
-/* The frame mGBA drew (in the staging buffer) into the picture at ([left], [top]). */
-static void place_frame(int left, int top) {
-    int width = (int) g_state.videoWidth;
-    for (int row = 0; row < WIDE_FRAME_H; row++) {
-        memcpy(g_state.videoBuffer + (size_t) (top + row) * (size_t) width + (size_t) left,
-               g_wideStage + (size_t) row * WIDE_FRAME_W, WIDE_FRAME_W * sizeof(color_t));
-    }
-}
-
-/* After each emulated frame: ask game.lua for the world, check its prediction against the
- * edge pixels mGBA just drew (in the staging buffer), then put the frame into the picture and paint
- * the margins around it, only while the world holds up. The frame sits in the middle unless a map edge
- * is near: wide_clamp_frame() then moves it toward the edge, so the picture stays inside the map. */
-static void paint_wide_margins(void) {
-    int width = (int) g_state.videoWidth;
-    int height = (int) g_state.videoHeight;
-    int left = (int) g_state.wideLeft;
-    int top = (int) g_state.wideTop;
-    uint32_t* buf = (uint32_t*) g_state.videoBuffer;
-    const uint32_t* frame = (const uint32_t*) g_wideStage;
-
-    struct WideWorld world;
-    bool have = gbaduo_game_enabled() && gbaduo_game_wide(width, height, left, top, g_state.wideMatch, &world);
-    int newLeft = (width - WIDE_FRAME_W) / 2;
-    int newTop = (height - WIDE_FRAME_H) / 2;
-    if (!have) {
-        const char* error = gbaduo_game_last_error();
-        if (error[0] && g_state.wideErrorLogCountdown-- <= 0) {
-            g_state.wideErrorLogCountdown = 300;
-            LOGE("game.lua: %s", error);
-        }
-        g_state.wideMatch = 0.0f;
-        g_state.wideCoverage = 0.0f;
-    } else {
-        g_state.wideMatch = wide_seam_match(&world, frame, WIDE_FRAME_W, 0, 0, height > WIDE_FRAME_H);
-        wide_clamp_frame(&world, width, height, &newLeft, &newTop);
-        g_state.wideCoverage = wide_coverage(&world, newLeft, newTop, width, height);
-    }
-
-    if (!wide_gate_step(&g_state.wideGate, have, g_state.wideMatch)) {
-        /* Keep the last painted margins for a moment instead of blanking them: the app is about to zoom back to
-         * the game's own picture (a menu, a small room) and the old margins zoom out of view with it. The frame
-         * stays where those margins have it. */
-        place_frame(left, top);
-        if (g_state.wideHiddenFrames++ >= WIDE_FREEZE_FRAMES && !g_state.wideBlank) {
-            blank_wide_margins();
-        }
-        return;
-    }
-    g_state.wideHiddenFrames = 0;
-    left = newLeft;
-    top = newTop;
-    g_state.wideLeft = (unsigned) left;
-    g_state.wideTop = (unsigned) top;
-    place_frame(left, top);
-    wide_paint(&world, buf, width, left, width - WIDE_FRAME_W - left, top, height - WIDE_FRAME_H - top);
-    uint32_t alpha = frame[0] & 0xFF000000u;
-    for (int row = 0; row < height; row++) {
-        uint32_t* line = buf + (size_t) row * (size_t) width;
-        if (row < top || row >= top + WIDE_FRAME_H) {
-            for (int c = 0; c < width; c++) line[c] |= alpha;
-        } else {
-            for (int c = 0; c < left; c++) line[c] |= alpha;
-            for (int c = left + WIDE_FRAME_W; c < width; c++) line[c] |= alpha;
-        }
-    }
-    g_state.wideBlank = false;
-}
-
-/* While the picture is the game's own 240x160 but Wide view is wanted: the same question as
- * paint_wide_margins() asks, answered for the picture Wide view would draw, so the app can go back to it
- * when a world is there again (a menu or a small room has none). Paints nothing. */
-static void probe_wide(void) {
-    int width = (int) g_state.wideProbeW;
-    int height = (int) g_state.wideProbeH;
-    int left = (width - WIDE_FRAME_W) / 2;
-    int top = (height - WIDE_FRAME_H) / 2;
-    struct WideWorld world;
-    bool have = gbaduo_game_enabled() && gbaduo_game_wide(width, height, left, top, g_state.wideMatch, &world);
-    if (have) {
-        g_state.wideMatch = wide_seam_match(&world, (const uint32_t*) g_state.videoBuffer, WIDE_FRAME_W, 0, 0, false);
-        /* The frame sits where paint_wide_margins() would put it (moved toward a map edge), so a room that
-         * covers enough when painted also covers enough here and the app can leave the fallback. */
-        wide_clamp_frame(&world, width, height, &left, &top);
-        g_state.wideCoverage = wide_coverage(&world, left, top, width, height);
-    } else {
-        g_state.wideMatch = 0.0f;
-        g_state.wideCoverage = 0.0f;
-    }
-    wide_gate_step(&g_state.wideGate, have, g_state.wideMatch);
 }
 
 JNIEXPORT void JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_runFrame(JNIEnv* env, jobject thiz, jint keys) {
-    if (!g_state.core) {
-        return;
-    }
-    g_state.core->setKeys(g_state.core, (uint32_t) keys);
-    g_state.core->runFrame(g_state.core);
-    if (g_state.videoWidth > WIDE_FRAME_W || g_state.videoHeight > WIDE_FRAME_H) {
-        paint_wide_margins();
-    } else if (g_state.wideProbeW > 0) {
-        probe_wide();
+    if (!g.loaded) return;
+    g.keys = (uint32_t) keys;
+    g.api.run();
+    g.frameCounter++;
+    if (++g.framesSinceFlush >= SAVE_FLUSH_FRAMES) {
+        g.framesSinceFlush = 0;
+        flush_save(false);
     }
 }
 
-/* Between frames: the layer probe on or off (GBA only). While on, each frame's alpha is its depth. Returns whether it
- * runs. */
+/* The emulated machine's frames a second (60.0988 NTSC, 50.007 PAL); 0 without a game. */
+JNIEXPORT jdouble JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_frameRate(JNIEnv* env, jobject thiz) {
+    return g.loaded ? g.fps : 0.0;
+}
+
+/* The GBA layer probe has no SNES counterpart: always off. */
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_setLayerDepth(JNIEnv* env, jobject thiz, jboolean on) {
-    if (!g_state.core) return JNI_FALSE;
-    gbaduo_layers_set(g_state.core, on);
-    return gbaduo_layers_on() ? JNI_TRUE : JNI_FALSE;
+    return JNI_FALSE;
 }
 
-/* out[0..1] = how far the game's floor has scrolled (see gbaduo_layers_world). */
 JNIEXPORT void JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_layerWorld(JNIEnv* env, jobject thiz, jintArray out) {
-    int32_t xy[2];
-    gbaduo_layers_world(&xy[0], &xy[1]);
-    (*env)->SetIntArrayRegion(env, out, 0, 2, (const jint*) xy);
+    jint xy[2] = {0, 0};
+    (*env)->SetIntArrayRegion(env, out, 0, 2, xy);
 }
 
 JNIEXPORT jobject JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_videoBuffer(JNIEnv* env, jobject thiz) {
-    if (!g_state.videoBuffer) {
-        return NULL;
-    }
-    return (*env)->NewDirectByteBuffer(env, g_state.videoBuffer, (jlong) g_state.videoBufferBytes);
+    if (!g.video) return NULL;
+    return (*env)->NewDirectByteBuffer(env, g.video, (jlong) FRAME_W * FRAME_H * 4);
 }
 
-/* Between frames: the size of the picture the core draws into (GBA only; 240x160 = off). Returns
- * the width now in effect (read the height with videoHeight). The game's frame sits in the middle; the
- * margins are painted by paint_wide_margins(). */
+/* Wide view needs a GBA pack's world map: the SNES picture always stays its own size. */
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_setWide(JNIEnv* env, jobject thiz, jint width, jint height) {
-    if (!g_state.core || g_state.core->platform(g_state.core) != mPLATFORM_GBA) {
-        return (jint) g_state.videoWidth;
-    }
-    unsigned wantedW = (unsigned) (width < WIDE_FRAME_W ? WIDE_FRAME_W : width > WIDE_MAX_W ? WIDE_MAX_W : width);
-    unsigned wantedH = (unsigned) (height < WIDE_FRAME_H ? WIDE_FRAME_H : height > WIDE_MAX_H ? WIDE_MAX_H : height);
-    wantedW &= ~1u;
-    wantedH &= ~1u;
-    if (wantedW == g_state.videoWidth && wantedH == g_state.videoHeight) {
-        return (jint) wantedW;
-    }
-    unsigned left = (wantedW - WIDE_FRAME_W) / 2;
-    unsigned top = (wantedH - WIDE_FRAME_H) / 2;
-    if (wantedW > WIDE_FRAME_W || wantedH > WIDE_FRAME_H) {
-        g_state.core->setVideoBuffer(g_state.core, g_wideStage, WIDE_FRAME_W);
-    } else {
-        g_state.core->setVideoBuffer(g_state.core, g_state.videoBuffer, wantedW);
-    }
-    memset(g_state.videoBuffer, 0, g_state.videoBufferBytes);
-    g_state.videoWidth = wantedW;
-    g_state.videoHeight = wantedH;
-    g_state.wideLeft = left;
-    g_state.wideTop = top;
-    memset(&g_state.wideGate, 0, sizeof(g_state.wideGate));
-    g_state.wideMatch = 0.0f;
-    g_state.wideCoverage = 0.0f;
-    g_state.wideBlank = true;
-    g_state.wideHiddenFrames = 0;
-    return (jint) wantedW;
+    return g.loaded ? FRAME_W : 0;
 }
 
-/* Between frames: the size Wide view would draw ([width] x [height]; 0 x 0 = Wide view not wanted), so that
- * while the picture is the game's own 240x160 the core keeps asking game.lua whether there is a world to show. */
 JNIEXPORT void JNICALL
-Java_com_khumam_gbaduo_emu_NativeCore_setWideProbe(JNIEnv* env, jobject thiz, jint width, jint height) {
-    /* Wanted when the picture would be bigger than the game's own in either direction: a square screen's extra wide
-     * view is 240 wide and only taller. */
-    bool wanted = width > WIDE_FRAME_W || height > WIDE_FRAME_H;
-    unsigned w = wanted ? (width > WIDE_FRAME_W ? (unsigned) width : WIDE_FRAME_W) : 0u;
-    unsigned h = height >= WIDE_FRAME_H ? (unsigned) height : WIDE_FRAME_H;
-    if (w == g_state.wideProbeW && h == g_state.wideProbeH) return;
-    g_state.wideProbeW = w;
-    g_state.wideProbeH = w ? h : 0u;
-    memset(&g_state.wideGate, 0, sizeof(g_state.wideGate));
-    g_state.wideMatch = 0.0f;
-    g_state.wideCoverage = 0.0f;
-}
+Java_com_khumam_gbaduo_emu_NativeCore_setWideProbe(JNIEnv* env, jobject thiz, jint width, jint height) {}
 
 JNIEXPORT jfloat JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_wideCoverage(JNIEnv* env, jobject thiz) {
-    return (jfloat) g_state.wideCoverage;
+    return 0.0f;
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_wideShown(JNIEnv* env, jobject thiz) {
-    return g_state.wideGate.shown ? JNI_TRUE : JNI_FALSE;
+    return JNI_FALSE;
 }
 
 JNIEXPORT jfloat JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_wideMatch(JNIEnv* env, jobject thiz) {
-    return g_state.wideMatch;
+    return 0.0f;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_videoWidth(JNIEnv* env, jobject thiz) {
-    return (jint) g_state.videoWidth;
+    return g.loaded ? FRAME_W : 0;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_videoHeight(JNIEnv* env, jobject thiz) {
-    return (jint) g_state.videoHeight;
+    return g.loaded ? FRAME_H : 0;
 }
 
-/* Between frames: the rate the core's audio comes out at, in samples a second. AudioOut sets the speaker's own rate
- * once, then nudges it by a fraction of a percent every frame to keep its buffer at a steady fill (the speaker's clock
- * and the frame pacing never agree exactly), so the sound neither falls behind the picture nor runs dry. */
+/* Between frames: the rate AudioOut wants the samples at; see AudioOut. */
 JNIEXPORT void JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_setAudioRate(JNIEnv* env, jobject thiz, jdouble rate) {
-    if (!g_state.core || rate < 8000.0 || rate > 192000.0) {
-        return;
-    }
-    double clock = (double) g_state.core->frequency(g_state.core);
-    blip_set_rates(g_state.core->getAudioChannel(g_state.core, 0), clock, rate);
-    blip_set_rates(g_state.core->getAudioChannel(g_state.core, 1), clock, rate);
+    if (rate < 8000.0 || rate > 192000.0) return;
+    g.outRate = rate;
 }
 
-/* One frame's samples, interleaved; read on the emu thread only (no allocation per frame). */
 #define AUDIO_MAX_FRAMES 4096
 static short g_audioScratch[AUDIO_MAX_FRAMES * 2];
 
+/* What the core produced since the last call, resampled (linearly) to the rate set with setAudioRate, interleaved. */
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_audio(JNIEnv* env, jobject thiz, jshortArray out) {
-    if (!g_state.core) {
-        return 0;
-    }
+    if (!g.loaded || g.outRate <= 0.0) return 0;
     jsize capacity = (*env)->GetArrayLength(env, out);
     int maxFrames = capacity / 2;
-    if (maxFrames > AUDIO_MAX_FRAMES) {
-        maxFrames = AUDIO_MAX_FRAMES;
+    if (maxFrames > AUDIO_MAX_FRAMES) maxFrames = AUDIO_MAX_FRAMES;
+    double step = g.sampleRate / g.outRate;
+    int produced = 0;
+    while (produced < maxFrames) {
+        int i = (int) g_audioPos;
+        if (i + 1 >= g_audioInFrames) break;
+        double f = g_audioPos - i;
+        const int16_t* a = g_audioIn + i * 2;
+        const int16_t* b = a + 2;
+        g_audioScratch[produced * 2] = (short) (a[0] + (b[0] - a[0]) * f);
+        g_audioScratch[produced * 2 + 1] = (short) (a[1] + (b[1] - a[1]) * f);
+        produced++;
+        g_audioPos += step;
     }
-
-    blip_t* left = g_state.core->getAudioChannel(g_state.core, 0);
-    blip_t* right = g_state.core->getAudioChannel(g_state.core, 1);
-    int available = blip_samples_avail(left);
-    if (available > maxFrames) {
-        available = maxFrames;
+    int used = (int) g_audioPos;
+    if (used > g_audioInFrames) used = g_audioInFrames;
+    if (used > 0) {
+        memmove(g_audioIn, g_audioIn + used * 2, (size_t) (g_audioInFrames - used) * 2 * sizeof(int16_t));
+        g_audioInFrames -= used;
+        g_audioPos -= used;
     }
-    if (available <= 0) {
-        return 0;
-    }
+    if (produced > 0) (*env)->SetShortArrayRegion(env, out, 0, produced * 2, g_audioScratch);
+    return produced;
+}
 
-    blip_read_samples(left, g_audioScratch, available, 1);
-    blip_read_samples(right, g_audioScratch + 1, available, 1);
-
-    (*env)->SetShortArrayRegion(env, out, 0, available * 2, g_audioScratch);
-    return available;
+static bool write_file(const char* path, const void* data, size_t size) {
+    FILE* file = fopen(path, "wb");
+    if (!file) return false;
+    bool ok = fwrite(data, 1, size, file) == size;
+    return fclose(file) == 0 && ok;
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_saveState(JNIEnv* env, jobject thiz, jstring path) {
-    if (!g_state.core) {
-        return JNI_FALSE;
+    size_t size = gbaduo_state_size();
+    if (!size) return JNI_FALSE;
+    void* buffer = malloc(size);
+    if (!buffer) return JNI_FALSE;
+    bool ok = gbaduo_state_save(buffer, size);
+    if (ok) {
+        const char* chars = (*env)->GetStringUTFChars(env, path, NULL);
+        ok = chars && write_file(chars, buffer, size);
+        if (chars) (*env)->ReleaseStringUTFChars(env, path, chars);
     }
-    const char* pathChars = (*env)->GetStringUTFChars(env, path, NULL);
-    // mCoreSaveStateNamed mmaps the file PROT_WRITE|MAP_SHARED, which requires
-    // the fd to be opened O_RDWR (O_WRONLY is not sufficient for mmap writes).
-    struct VFile* vf = VFileOpen(pathChars, O_RDWR | O_CREAT | O_TRUNC);
-    (*env)->ReleaseStringUTFChars(env, path, pathChars);
-    if (!vf) {
-        return JNI_FALSE;
-    }
-    bool ok = mCoreSaveStateNamed(g_state.core, vf, SAVESTATE_SAVEDATA | SAVESTATE_RTC);
-    vf->close(vf);
+    free(buffer);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_loadState(JNIEnv* env, jobject thiz, jstring path) {
-    if (!g_state.core) {
-        return JNI_FALSE;
+    if (!g.loaded) return JNI_FALSE;
+    const char* chars = (*env)->GetStringUTFChars(env, path, NULL);
+    FILE* file = chars ? fopen(chars, "rb") : NULL;
+    if (chars) (*env)->ReleaseStringUTFChars(env, path, chars);
+    if (!file) return JNI_FALSE;
+    bool ok = false;
+    if (fseek(file, 0, SEEK_END) == 0) {
+        long length = ftell(file);
+        if (length > 0 && fseek(file, 0, SEEK_SET) == 0) {
+            void* buffer = malloc((size_t) length);
+            if (buffer && fread(buffer, 1, (size_t) length, file) == (size_t) length) {
+                ok = gbaduo_state_load(buffer, (size_t) length);
+            }
+            free(buffer);
+        }
     }
-    const char* pathChars = (*env)->GetStringUTFChars(env, path, NULL);
-    struct VFile* vf = VFileOpen(pathChars, O_RDONLY);
-    (*env)->ReleaseStringUTFChars(env, path, pathChars);
-    if (!vf) {
-        return JNI_FALSE;
-    }
-    bool ok = mCoreLoadStateNamed(g_state.core, vf, SAVESTATE_SAVEDATA | SAVESTATE_RTC);
-    vf->close(vf);
+    fclose(file);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jstring JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_gameCode(JNIEnv* env, jobject thiz) {
-    if (!g_state.core) {
-        return (*env)->NewStringUTF(env, "");
-    }
     char code[9];
-    game_code(code);
+    gbaduo_bus_game_code(code);
     return (*env)->NewStringUTF(env, code);
 }
 
 JNIEXPORT jlong JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_crc32(JNIEnv* env, jobject thiz) {
-    if (!g_state.core) {
-        return 0;
-    }
-    uint32_t crc = 0;
-    g_state.core->checksum(g_state.core, &crc, mCHECKSUM_CRC32);
-    return (jlong) crc;
+    return (jlong) gbaduo_bus_crc32();
 }
 
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_rawRead8(JNIEnv* env, jobject thiz, jlong address) {
-    if (!g_state.core) {
-        return 0;
-    }
-    return (jint) g_state.core->rawRead8(g_state.core, (uint32_t) address, -1);
+    return (jint) gbaduo_bus_read8((uint32_t) address);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_rawRead16(JNIEnv* env, jobject thiz, jlong address) {
-    if (!g_state.core) {
-        return 0;
-    }
-    return (jint) g_state.core->rawRead16(g_state.core, (uint32_t) address, -1);
+    return (jint) gbaduo_bus_read16((uint32_t) address);
 }
 
 JNIEXPORT jlong JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_rawRead32(JNIEnv* env, jobject thiz, jlong address) {
-    if (!g_state.core) {
-        return 0;
-    }
-    return (jlong) (uint32_t) g_state.core->rawRead32(g_state.core, (uint32_t) address, -1);
+    return (jlong) gbaduo_bus_read32((uint32_t) address);
 }
 
 JNIEXPORT jlong JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_frameCounter(JNIEnv* env, jobject thiz) {
-    if (!g_state.core) {
-        return 0;
-    }
-    return (jlong) g_state.core->frameCounter(g_state.core);
+    return (jlong) g.frameCounter;
 }
 
+/* A copy of work RAM (0x7E0000-0x7FFFFF on the bus) for the debug tools. */
 JNIEXPORT jbyteArray JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_readRam(JNIEnv* env, jobject thiz, jlong address, jint length) {
-    if (!g_state.core || g_state.core->platform(g_state.core) != mPLATFORM_GBA) {
-        (*env)->ThrowNew(env, (*env)->FindClass(env, "java/lang/IllegalStateException"), "No GBA core loaded");
+    uint8_t* ram = wram();
+    if (!ram) {
+        (*env)->ThrowNew(env, (*env)->FindClass(env, "java/lang/IllegalStateException"), "No SNES game loaded");
         return NULL;
     }
-    bool valid = length > 0 && length <= 0x40000 &&
-        ((address >= 0x02000000 && address < 0x02040000 && length <= 0x02040000 - address) ||
-         (address >= 0x03000000 && address < 0x03008000 && length <= 0x03008000 - address));
+    bool valid = length > 0 && address >= WRAM_BASE && address < WRAM_BASE + WRAM_SIZE &&
+        (jlong) length <= (jlong) (WRAM_BASE + WRAM_SIZE) - address;
     if (!valid) {
-        (*env)->ThrowNew(env, (*env)->FindClass(env, "java/lang/IllegalArgumentException"), "Invalid GBA RAM range");
+        (*env)->ThrowNew(env, (*env)->FindClass(env, "java/lang/IllegalArgumentException"), "Invalid SNES RAM range");
         return NULL;
     }
     jbyteArray result = (*env)->NewByteArray(env, length);
     if (!result) return NULL;
-    jbyte* bytes = malloc((size_t)length);
-    if (!bytes) {
-        (*env)->ThrowNew(env, (*env)->FindClass(env, "java/lang/OutOfMemoryError"), "RAM capture allocation failed");
-        return NULL;
-    }
-    for (jint i = 0; i < length; ++i) bytes[i] = (jbyte)g_state.core->rawRead8(g_state.core, (uint32_t)(address + i), -1);
-    (*env)->SetByteArrayRegion(env, result, 0, length, bytes);
-    free(bytes);
+    (*env)->SetByteArrayRegion(env, result, 0, length, (const jbyte*) (ram + (address - WRAM_BASE)));
     return result;
 }
 
 JNIEXPORT void JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_unload(JNIEnv* env, jobject thiz) {
-    if (!g_state.core) {
-        return;
-    }
-    gbaduo_layers_set(g_state.core, false);
-    mCoreConfigDeinit(&g_state.core->config);
-    g_state.core->deinit(g_state.core);
-    free(g_state.videoBuffer);
-    free(g_state.romBuffer);
-    memset(&g_state, 0, sizeof(g_state));
+    if (!g.loaded) return;
+    flush_save(false);
+    g.api.unload_game();
+    g.api.deinit();
+    dlclose(g.api.handle);
+    reset_state();
 }
 
+/* Whether the SNES core library is there and speaks this libretro API. */
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_selfTest(JNIEnv* env, jobject thiz) {
-    struct mCore* core = mCoreCreate(mPLATFORM_GBA);
-    if (!core) {
-        return JNI_FALSE;
-    }
-    core->deinit(core);
+    if (g.loaded) return JNI_TRUE;
+    struct LibretroApi api;
+    if (!open_core(&api)) return JNI_FALSE;
+    dlclose(api.handle);
     return JNI_TRUE;
 }

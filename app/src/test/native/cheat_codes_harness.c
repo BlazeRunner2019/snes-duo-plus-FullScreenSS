@@ -1,4 +1,4 @@
-// Desktop tests for splitting RetroArch .cht codes into mGBA cheat lines
+// Desktop tests for splitting RetroArch .cht codes into core cheat lines
 // (plus/src/main/cpp/cheat_codes.c). Run under ASan/UBSan by run.sh.
 
 #include <stdio.h>
@@ -65,6 +65,21 @@ int main(void) {
         int n = plus_cheat_split("11111111 22222222+33333333 44444444", 1, collect, &c);
         checks++;
         if (n != -1 || c.count != 1) { failures++; fprintf(stderr, "FAIL early stop: %d %d\n", n, c.count); }
+    }
+
+    // SNES lines, as snes9x reads them.
+    {
+        static const char* good[] = { "DD62-6DAD", "7E0DBE05", "7E0DBE:05", "7E0DBE=05", "7E0DBE=05?09", "7E0DBE/05" };
+        static const char* bad[] = { "", "DD62-6DA", "7E0DBE0", "ZZZZ-ZZZZ", "000000:05", "hello", "7E0DBE:05x" };
+        for (size_t i = 0; i < sizeof(good) / sizeof(good[0]); i++) {
+            checks++;
+            if (!plus_snes_cheat_valid(good[i])) { failures++; fprintf(stderr, "FAIL snes valid \"%s\"\n", good[i]); }
+        }
+        for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+            checks++;
+            if (plus_snes_cheat_valid(bad[i])) { failures++; fprintf(stderr, "FAIL snes invalid \"%s\"\n", bad[i]); }
+        }
+        expect("DD62-6DAD+7E0DBE05", 0, "DD62-6DAD|7E0DBE05", 2);
     }
 
     if (failures) {

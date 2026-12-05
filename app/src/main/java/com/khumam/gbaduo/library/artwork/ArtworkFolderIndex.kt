@@ -66,6 +66,7 @@ class ArtworkFolderIndex private constructor(private val images: List<Image>) {
             Platform.GBA to setOf("gba", "game boy advance", "nintendo - game boy advance"),
             Platform.GBC to setOf("gbc", "game boy color", "nintendo - game boy color"),
             Platform.GB to setOf("gb", "game boy", "nintendo - game boy"),
+            Platform.SNES to setOf("snes", "sfc", "super nintendo", "nintendo - super nintendo entertainment system"),
         )
 
         /** Cover-like folders, best first. */
