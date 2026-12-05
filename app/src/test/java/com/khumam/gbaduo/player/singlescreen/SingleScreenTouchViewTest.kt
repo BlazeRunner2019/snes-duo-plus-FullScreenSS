@@ -229,7 +229,8 @@ class SingleScreenTouchViewTest {
         val dpad = host.controlView(Control.DPAD)
         val face = host.controlView(Control.FACE)
         val up = Finger(19, dpad.x + dpad.width * .5f, dpad.y + dpad.height * .1f)
-        val a = Finger(42, face.x + face.width * .76f, face.y + face.height * .28f)
+        val aRect = TouchButtons.faceBounds(face.width.toFloat(), face.height.toFloat()).first { it.first == GbaKeys.A }.second
+        val a = Finger(42, face.x + aRect.x + aRect.width / 2, face.y + aRect.y + aRect.height / 2)
         fun send(action: Int, vararg fingers: Finger) { event(action, *fingers).let { host.dispatchTouchEvent(it); it.recycle() } }
         send(MotionEvent.ACTION_DOWN, up)
         assertEquals(GbaKeys.UP, keys)
@@ -256,16 +257,21 @@ class SingleScreenTouchViewTest {
         fun send(action: Int, x: Float, y: Float) {
             event(action, Finger(42, x * face.width, y * face.height)).let { face.dispatchTouchEvent(it); it.recycle() }
         }
+        // Each button's centre, as a fraction of the face view.
+        val bounds = TouchButtons.faceBounds(face.width.toFloat(), face.height.toFloat()).toMap()
+        fun centre(bit: Int) = bounds.getValue(bit).let { (it.x + it.width / 2) / face.width to (it.y + it.height / 2) / face.height }
+        val (ax, ay) = centre(GbaKeys.A)
+        val (bx, by) = centre(GbaKeys.B)
         assertFalse(face.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, Finger(42, 0f, 0f))))
-        send(MotionEvent.ACTION_DOWN, .76f, .28f)
+        send(MotionEvent.ACTION_DOWN, ax, ay)
         assertEquals(GbaKeys.A, keys)
-        send(MotionEvent.ACTION_MOVE, .25f, .72f)
+        send(MotionEvent.ACTION_MOVE, bx, by)
         assertEquals(GbaKeys.B, keys)
-        send(MotionEvent.ACTION_MOVE, -1f, .72f)
+        send(MotionEvent.ACTION_MOVE, -1f, by)
         assertEquals(0, keys)
-        send(MotionEvent.ACTION_MOVE, .76f, .28f)
+        send(MotionEvent.ACTION_MOVE, ax, ay)
         assertEquals(GbaKeys.A, keys)
-        send(MotionEvent.ACTION_CANCEL, .76f, .28f)
+        send(MotionEvent.ACTION_CANCEL, ax, ay)
         assertEquals(0, keys)
         host.close()
         activity.finish()
