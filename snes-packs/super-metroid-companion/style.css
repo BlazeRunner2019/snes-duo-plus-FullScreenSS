@@ -1,0 +1,97 @@
+/* Super Metroid companion: the pause screen's green-on-black, with Samus's orange for what she has. */
+
+:root {
+    --bg: #05070a;
+    --panel: #0e1a14;
+    --line: #1f3a2b;
+    --green: #39d98a;
+    --dim: #5d7568;
+    --orange: #f29a2e;
+    --pink: #e0448a;
+    background: var(--bg);
+    color: #d8f5e4;
+    font-size: 13px;
+}
+
+.screen { padding: 12px; gap: 10px; }
+
+.waiting { flex: 1 1 auto; align-items: center; justify-content: center; gap: 8px; padding-top: 160px; }
+.waiting-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; color: var(--green); }
+.waiting-text { color: var(--dim); }
+
+.game { gap: 9px; }
+
+.header { align-items: center; gap: 8px; }
+.area {
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-weight: bold;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #fff;
+}
+.room { flex: 1 1 auto; color: #eafff2; font-weight: bold; white-space: nowrap; text-overflow: ellipsis; }
+.time { color: var(--green); font-weight: bold; letter-spacing: 1px; }
+
+.label { color: var(--dim); font-size: 10px; font-weight: bold; letter-spacing: 1px; }
+
+.vitals { gap: 8px; }
+.energy-panel {
+    flex: 1 1 0;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+}
+.energy-head { align-items: center; gap: 8px; }
+.energy-value { font-size: 26px; font-weight: bold; color: #fff; }
+.energy-panel.low .energy-value { color: var(--pink); }
+.energy-panel.low { border-color: var(--pink); }
+
+.tanks { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+.tank { width: 14px; height: 14px; border-radius: 2px; border: 1px solid var(--orange); background: transparent; }
+.tank.full { background: var(--orange); }
+
+.reserve { align-items: center; gap: 8px; }
+.reserve-bar { flex: 1 1 auto; height: 10px; border-radius: 3px; overflow: hidden; background: #1b2a22; }
+.reserve-bar > fill { background: var(--orange); border-radius: 3px; }
+.reserve-bar > label { font-size: 8px; }
+
+.ammo { flex: 1 1 0; gap: 6px; }
+.ammo-row {
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 6px;
+    background: var(--panel);
+    border-left: 4px solid var(--orange);
+}
+.ammo-row.super { border-left-color: #3fd16b; }
+.ammo-row.pb { border-left-color: #e3c23a; }
+.count { font-size: 16px; font-weight: bold; color: #fff; }
+
+.section-head { justify-content: space-between; align-items: center; margin-top: 2px; }
+.section { color: var(--green); font-size: 11px; font-weight: bold; letter-spacing: 2px; }
+.percent { color: var(--orange); font-size: 11px; font-weight: bold; letter-spacing: 1px; }
+
+.chips { flex-direction: row; flex-wrap: wrap; gap: 5px; }
+.chip {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: #3a4a42;
+    background: #0b120e;
+    border: 1px solid #1a2620;
+}
+.chip.has { color: #1a0d00; background: var(--orange); border-color: var(--orange); }
+.chip.beam.has { color: #00140a; background: var(--green); border-color: var(--green); }
+.chip.has.off { color: var(--orange); background: transparent; }
+.chip.beam.has.off { color: var(--green); background: transparent; }
+
+.chip.boss { color: var(--dim); }
+.chip.boss.major { border-color: #3a2030; color: #b07090; }
+.chip.boss.dead { color: #fff; background: #5a1530; border-color: var(--pink); text-decoration: line-through; }

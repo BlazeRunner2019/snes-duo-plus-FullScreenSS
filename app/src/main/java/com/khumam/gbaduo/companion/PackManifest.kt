@@ -69,9 +69,13 @@ data class PackManifest(
     /**
      * The top-level `gameCode`/`crc32` lists (crc32 ignored when the pack declares none) or any variant. A variant's
      * `version` isn't checked here (the library only knows code and checksum); [variantFor] picks one in game.
+     * A pack that lists checksums and no game code matches by checksum alone: SNES ROMs carry no game code (the
+     * app reports ""), so a SNES pack names its ROMs by `crc32`.
      */
     fun matches(gameCode: String, crc32: Long): Boolean =
-        (gameCode in gameCodes && (crc32s.isEmpty() || crc32 in crc32s)) || variants.any { it.matches(gameCode, crc32) }
+        (gameCode in gameCodes && (crc32s.isEmpty() || crc32 in crc32s)) ||
+            (gameCodes.isEmpty() && crc32 in crc32s) ||
+            variants.any { it.matches(gameCode, crc32) }
 
     /** The first variant made for this exact ROM, or null (no variants, or the pack was assigned to another build). */
     fun variantFor(gameCode: String, version: Int, crc32: Long): PackVariant? =

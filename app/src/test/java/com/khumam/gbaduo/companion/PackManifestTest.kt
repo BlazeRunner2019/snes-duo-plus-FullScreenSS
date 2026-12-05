@@ -75,6 +75,24 @@ class PackManifestTest {
     }
 
     @Test
+    fun crc32WithoutGameCodeMatchesByChecksumAlone() {
+        // SNES ROMs have no game code (the app reports ""): a SNES pack names its ROMs by checksum.
+        val json = validJson.replace(""""gameCode": ["BPRE", "BPGE"], """, "")
+        val manifest = PackManifest.parse(json)
+        assertTrue(manifest.matches("", 0x1A2B3C4DL))
+        assertFalse(manifest.matches("", 0x99999999L))
+        assertFalse(manifest.matchesOtherRegion(""))
+    }
+
+    @Test
+    fun emptyMatchMatchesNothing() {
+        val json = validJson.replace(""""gameCode": ["BPRE", "BPGE"], "crc32": ["0x1A2B3C4D"]""", "")
+        val manifest = PackManifest.parse(json)
+        assertFalse(manifest.matches("", 0L))
+        assertFalse(manifest.matches("BPRE", 0x1A2B3C4DL))
+    }
+
+    @Test
     fun emptyCrc32ListMatchesAnyCrc() {
         val json = validJson.replace("""["0x1A2B3C4D"]""", "[]")
         val manifest = PackManifest.parse(json)

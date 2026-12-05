@@ -1,0 +1,14 @@
+{
+  "id": "secret-of-mana-companion",
+  "name": "Secret of Mana",
+  "version": "1.0.0",
+  "author": "SNES Duo Plus",
+  "formatVersion": 2,
+  "match": {
+    "crc32": ["D0176B24", "89990EF7"]
+  },
+  "tickHz": 4,
+  "layout": "layout.json",
+  "styles": ["style.css"],
+  "script": "main.lua"
+}
