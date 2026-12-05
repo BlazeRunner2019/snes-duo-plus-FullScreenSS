@@ -15,6 +15,8 @@ unsigned fake_writes = 0;
 static uint8_t gba_ewram[0x40000];
 static uint8_t gba_iwram[0x8000];
 static uint8_t gb_space[0x10000];
+// SNES work RAM, banks 7E-7F (its first 8 KB also in banks 00-3F / 80-BF, as core.c maps it).
+static uint8_t snes_wram[0x20000];
 // Palette RAM and VRAM, readable (and raw-writable, for building scenes) on the GBA.
 static uint8_t gba_palette[0x400];
 static uint8_t gba_vram[0x18000];
@@ -34,6 +36,13 @@ static uint8_t* cell(uint32_t a) {
         return &elsewhere[a % sizeof(elsewhere)];
     }
     if (fake_platform == GBADUO_BUS_GB && a <= 0xFFFFu) return &gb_space[a];
+    if (fake_platform == GBADUO_BUS_SNES) {
+        if (a >= 0x7E0000u && a <= 0x7FFFFFu) return &snes_wram[a - 0x7E0000u];
+        uint32_t bank = (a >> 16) & 0xFFu;
+        if (a < 0x1000000u && (bank <= 0x3Fu || (bank >= 0x80u && bank <= 0xBFu)) && (a & 0xFFFFu) < 0x2000u) {
+            return &snes_wram[a & 0x1FFFu];
+        }
+    }
     return &elsewhere[a % sizeof(elsewhere)];
 }
 
@@ -43,6 +52,7 @@ void fake_reset(int platform) {
     memset(gba_ewram, 0, sizeof(gba_ewram));
     memset(gba_iwram, 0, sizeof(gba_iwram));
     memset(gb_space, 0, sizeof(gb_space));
+    memset(snes_wram, 0, sizeof(snes_wram));
     memset(gba_palette, 0, sizeof(gba_palette));
     memset(gba_vram, 0, sizeof(gba_vram));
     memset(elsewhere, 0, sizeof(elsewhere));

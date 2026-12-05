@@ -1,0 +1,79 @@
+/* Secret of Mana companion: the ring menu's blue panels and gold trim. */
+
+:root {
+    --bg: #0d1630;
+    --panel: #1a2a55;
+    --panel2: #223568;
+    --trim: #e8c66a;
+    --muted: #9fb0d8;
+    --hp: #59c46a;
+    --mp: #5aa0e8;
+    background: linear-gradient(180deg, #13214a, #0a1126);
+    color: #f2f4ff;
+    font-size: 13px;
+}
+
+.screen { padding: 12px; }
+.page { gap: 10px; }
+
+.waiting { align-items: center; justify-content: center; gap: 8px; padding-top: 160px; }
+.waiting-title { font-size: 22px; font-weight: bold; color: var(--trim); letter-spacing: 2px; }
+.waiting-text { color: var(--muted); }
+
+.header {
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--panel);
+    border: 1px solid var(--trim);
+}
+.title { font-size: 16px; font-weight: bold; letter-spacing: 1px; color: var(--trim); }
+.money { font-size: 15px; font-weight: bold; }
+
+.party { gap: 8px; }
+.hero {
+    gap: 5px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--panel);
+    border-left: 5px solid var(--hero, #888);
+}
+.hero:pressed { transform: scale(.98); }
+.hero.low { background: #3a2a3a; }
+.hero.down { opacity: .5; }
+.hero-head { justify-content: space-between; align-items: center; }
+.hero-name { font-size: 16px; font-weight: bold; }
+.hero-level { color: var(--trim); font-weight: bold; }
+
+.meter { align-items: center; gap: 8px; flex: 1; }
+.meter-label { width: 22px; color: var(--muted); font-size: 10px; font-weight: bold; }
+bar { flex: 1 1 auto; height: 12px; border-radius: 6px; overflow: hidden; background: #0b1430; }
+bar > fill { border-radius: 6px; }
+bar.hp > fill { background: linear-gradient(90deg, #3d9e4f, var(--hp)); }
+bar.mp > fill { background: linear-gradient(90deg, #3a74c0, var(--mp)); }
+.hero.low bar.hp > fill { background: linear-gradient(90deg, #c0392b, #e8735a); }
+bar > label { font-size: 9px; font-weight: bold; }
+.exp { color: var(--muted); font-size: 10px; }
+.hint { color: var(--muted); font-size: 10px; text-align: center; }
+
+.detail-head { align-items: center; gap: 10px; }
+.back { padding: 5px 12px; border-radius: 999px; background: var(--panel); color: var(--muted); }
+.detail-name { font-size: 18px; font-weight: bold; color: var(--hero, #fff); }
+.detail-level { flex: 1 1 auto; text-align: right; color: var(--trim); font-weight: bold; }
+.detail-meters { gap: 12px; padding: 8px 10px; border-radius: 8px; background: var(--panel); }
+
+.columns { gap: 8px; align-items: flex-start; }
+.col { flex: 1; gap: 4px; padding: 8px; border-radius: 8px; background: var(--panel); }
+.section { color: var(--trim); font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px; }
+.stats { gap: 3px; }
+.combat { margin-top: 6px; }
+.stat { justify-content: space-between; }
+.stat-name { color: var(--muted); font-size: 11px; }
+.stat-value { font-weight: bold; font-size: 11px; }
+.skills { gap: 3px; }
+.skill { justify-content: space-between; padding: 1px 4px; border-radius: 4px; }
+.skill.equipped { background: var(--panel2); }
+.skill-name { font-size: 11px; }
+.skill.equipped .skill-name { color: var(--trim); font-weight: bold; }
+.skill-value { font-size: 10px; color: var(--muted); }

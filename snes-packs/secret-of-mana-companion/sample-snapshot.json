@@ -1,0 +1,164 @@
+{
+ "ready": true,
+ "money": 48210,
+ "party": [
+  {
+   "name": "Boy",
+   "role": "Sword",
+   "color": "#d9634c",
+   "level": 18,
+   "hp": 287,
+   "maxHp": 342,
+   "mp": 0,
+   "maxMp": 0,
+   "hasMp": false,
+   "exp": 12840,
+   "down": false,
+   "low": false
+  },
+  {
+   "name": "Girl",
+   "role": "Healer",
+   "color": "#e07fb0",
+   "level": 17,
+   "hp": 61,
+   "maxHp": 298,
+   "mp": 24,
+   "maxMp": 41,
+   "hasMp": true,
+   "exp": 11975,
+   "down": false,
+   "low": true
+  },
+  {
+   "name": "Sprite",
+   "role": "Black magic",
+   "color": "#6fa8dc",
+   "level": 16,
+   "hp": 0,
+   "maxHp": 255,
+   "mp": 37,
+   "maxMp": 52,
+   "hasMp": true,
+   "exp": 10560,
+   "down": true,
+   "low": false
+  }
+ ],
+ "detail": {
+  "maxMp": 0,
+  "magic": {},
+  "maxHp": 342,
+  "level": 18,
+  "hasMp": false,
+  "combat": [
+   {
+    "name": "Attack",
+    "value": 112
+   },
+   {
+    "name": "Defense",
+    "value": 96
+   },
+   {
+    "name": "Magic def.",
+    "value": 61
+   },
+   {
+    "name": "Hit",
+    "value": "84%"
+   },
+   {
+    "name": "Evade",
+    "value": "12%"
+   }
+  ],
+  "hasMagic": false,
+  "exp": 12840,
+  "color": "#d9634c",
+  "role": "Sword",
+  "hp": 287,
+  "name": "Boy",
+  "weapons": [
+   {
+    "level": 2,
+    "name": "Glove",
+    "skill": 40,
+    "equipped": false,
+    "text": "Lv 2 · 40%"
+   },
+   {
+    "level": 4,
+    "name": "Sword",
+    "skill": 73,
+    "equipped": true,
+    "text": "Lv 4 · 73%"
+   },
+   {
+    "level": 2,
+    "name": "Axe",
+    "skill": 15,
+    "equipped": false,
+    "text": "Lv 2 · 15%"
+   },
+   {
+    "level": 3,
+    "name": "Spear",
+    "skill": 8,
+    "equipped": false,
+    "text": "Lv 3 · 8%"
+   },
+   {
+    "level": 1,
+    "name": "Whip",
+    "skill": 90,
+    "equipped": false,
+    "text": "Lv 1 · 90%"
+   },
+   {
+    "level": 2,
+    "name": "Bow",
+    "skill": 33,
+    "equipped": false,
+    "text": "Lv 2 · 33%"
+   },
+   {
+    "level": 1,
+    "name": "Boomerang",
+    "skill": 0,
+    "equipped": false,
+    "text": "Lv 1 · 0%"
+   },
+   {
+    "level": 1,
+    "name": "Javelin",
+    "skill": 52,
+    "equipped": false,
+    "text": "Lv 1 · 52%"
+   }
+  ],
+  "mp": 0,
+  "stats": [
+   {
+    "name": "Strength",
+    "value": 31
+   },
+   {
+    "name": "Agility",
+    "value": 24
+   },
+   {
+    "name": "Constitution",
+    "value": 27
+   },
+   {
+    "name": "Intelligence",
+    "value": 9
+   },
+   {
+    "name": "Wisdom",
+    "value": 8
+   }
+  ]
+ }
+}

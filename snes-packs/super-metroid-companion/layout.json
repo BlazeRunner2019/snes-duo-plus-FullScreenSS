@@ -1,0 +1,58 @@
+{
+  "type": "column", "class": "screen",
+  "children": [
+    { "type": "column", "class": "waiting", "visibleIf": "$waiting", "children": [
+      { "type": "text", "class": "waiting-title", "text": "SUPER METROID" },
+      { "type": "text", "class": "waiting-text", "text": "{waiting}" }
+    ]},
+    { "type": "column", "class": "game", "visibleIf": "$ready", "children": [
+      { "type": "row", "class": "header", "children": [
+        { "type": "text", "class": "area", "text": "{area}", "bindStyle": { "background-color": "{areaColor}" } },
+        { "type": "text", "class": "room", "text": "{room}" },
+        { "type": "text", "class": "time", "text": "{time}" }
+      ]},
+      { "type": "row", "class": "vitals", "children": [
+        { "type": "column", "class": "energy-panel", "classIf": { "low": "$energyLow" }, "children": [
+          { "type": "row", "class": "energy-head", "children": [
+            { "type": "text", "class": "label", "text": "ENERGY" },
+            { "type": "text", "class": "energy-value", "text": "{energyText}" }
+          ]},
+          { "type": "list", "class": "tanks", "items": "$tanks", "template":
+            { "type": "box", "class": "tank", "classIf": { "full": "$full" } } },
+          { "type": "row", "class": "reserve", "visibleIf": "$hasReserve", "children": [
+            { "type": "text", "class": "label", "text": "RESERVE" },
+            { "type": "bar", "class": "reserve-bar", "value": "$reserve", "maxKey": "$maxReserve", "label": "{reserve}/{maxReserve}" }
+          ]}
+        ]},
+        { "type": "column", "class": "ammo", "children": [
+          { "type": "row", "class": "ammo-row missile", "children": [
+            { "type": "text", "class": "label", "text": "MISSILES" },
+            { "type": "text", "class": "count", "text": "{missiles}/{maxMissiles}" }
+          ]},
+          { "type": "row", "class": "ammo-row super", "children": [
+            { "type": "text", "class": "label", "text": "SUPERS" },
+            { "type": "text", "class": "count", "text": "{supers}/{maxSupers}" }
+          ]},
+          { "type": "row", "class": "ammo-row pb", "children": [
+            { "type": "text", "class": "label", "text": "POWER BOMBS" },
+            { "type": "text", "class": "count", "text": "{pbs}/{maxPbs}" }
+          ]}
+        ]}
+      ]},
+      { "type": "row", "class": "section-head", "children": [
+        { "type": "text", "class": "section", "text": "EQUIPMENT" },
+        { "type": "text", "class": "percent", "text": "ITEMS {percent}" }
+      ]},
+      { "type": "list", "class": "chips beams", "items": "$beams", "template":
+        { "type": "text", "class": "chip beam", "classIf": { "has": "$has", "off": "$off" }, "text": "{short}" } },
+      { "type": "list", "class": "chips items", "items": "$items", "template":
+        { "type": "text", "class": "chip item", "classIf": { "has": "$has", "off": "$off" }, "text": "{short}" } },
+      { "type": "row", "class": "section-head", "children": [
+        { "type": "text", "class": "section", "text": "BOSSES" },
+        { "type": "text", "class": "percent", "text": "MAIN {majors}" }
+      ]},
+      { "type": "list", "class": "chips bosses", "items": "$bosses", "template":
+        { "type": "text", "class": "chip boss", "classIf": { "dead": "$dead", "major": "$major" }, "text": "{name}" } }
+    ]}
+  ]
+}

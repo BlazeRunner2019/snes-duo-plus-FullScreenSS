@@ -1,0 +1,48 @@
+{
+  "ready": true,
+  "area": "Norfair",
+  "areaColor": "#c8553d",
+  "room": "Bubble Mountain",
+  "time": "1:12:47",
+  "energy": 438, "maxEnergy": 599, "energyLow": false, "energyText": "38",
+  "tanks": [ { "full": true }, { "full": true }, { "full": true }, { "full": true }, { "full": false } ],
+  "tankCount": 5,
+  "reserve": 60, "maxReserve": 100, "hasReserve": true,
+  "missiles": 27, "maxMissiles": 35,
+  "supers": 8, "maxSupers": 10,
+  "pbs": 5, "maxPbs": 10,
+  "items": [
+    { "name": "Morph Ball", "short": "MORPH", "has": true, "off": false },
+    { "name": "Bombs", "short": "BOMB", "has": true, "off": false },
+    { "name": "Spring Ball", "short": "SPRING", "has": false, "off": false },
+    { "name": "Hi-Jump Boots", "short": "HI-JUMP", "has": true, "off": true },
+    { "name": "Speed Booster", "short": "SPEED", "has": true, "off": false },
+    { "name": "Varia Suit", "short": "VARIA", "has": true, "off": false },
+    { "name": "Gravity Suit", "short": "GRAVITY", "has": false, "off": false },
+    { "name": "Space Jump", "short": "SPACE", "has": false, "off": false },
+    { "name": "Screw Attack", "short": "SCREW", "has": false, "off": false },
+    { "name": "Grapple Beam", "short": "GRAPPLE", "has": false, "off": false },
+    { "name": "X-Ray Scope", "short": "X-RAY", "has": false, "off": false }
+  ],
+  "beams": [
+    { "name": "Charge Beam", "short": "CHARGE", "has": true, "off": false },
+    { "name": "Ice Beam", "short": "ICE", "has": false, "off": false },
+    { "name": "Wave Beam", "short": "WAVE", "has": true, "off": false },
+    { "name": "Spazer", "short": "SPAZER", "has": true, "off": true },
+    { "name": "Plasma Beam", "short": "PLASMA", "has": false, "off": false }
+  ],
+  "found": 34, "percent": "34%",
+  "bosses": [
+    { "name": "Kraid", "dead": true, "major": true, "mark": "✓" },
+    { "name": "Phantoon", "dead": false, "major": true, "mark": "" },
+    { "name": "Draygon", "dead": false, "major": true, "mark": "" },
+    { "name": "Ridley", "dead": false, "major": true, "mark": "" },
+    { "name": "Mother Brain", "dead": false, "major": true, "mark": "" },
+    { "name": "Bomb Torizo", "dead": true, "major": false, "mark": "✓" },
+    { "name": "Spore Spawn", "dead": true, "major": false, "mark": "✓" },
+    { "name": "Crocomire", "dead": false, "major": false, "mark": "" },
+    { "name": "Botwoon", "dead": false, "major": false, "mark": "" },
+    { "name": "Golden Torizo", "dead": false, "major": false, "mark": "" }
+  ],
+  "majors": "1/5"
+}

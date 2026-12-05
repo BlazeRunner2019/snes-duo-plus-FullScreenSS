@@ -55,6 +55,16 @@ jobs:
           --tests '*AutomaticBuilderCoreTest' --tests '*BuilderRomSourceTest'
           --tests '*InstalledPackStorageTest' --tests '*AppUpdaterTest' --tests '*ForkUpdatesTest'
           --tests '*BuilderLanguageTest' --tests '*Artwork*Test' --tests '*SteamGridDbTest'
+      - name: SNES companion packs
+        # Debug: the Compose test rule's activity comes from ui-test-manifest, a debug-only dependency.
+        run: ./gradlew :app:testDebugUnitTest --tests '*SnesPacksTest'
+      - name: SNES pack pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snes-pack-screens
+          path: app/build/snes-pack-screens/
+          if-no-files-found: ignore
       - run: ./gradlew :app:assembleRelease
       - uses: actions/upload-artifact@v4
         with:
