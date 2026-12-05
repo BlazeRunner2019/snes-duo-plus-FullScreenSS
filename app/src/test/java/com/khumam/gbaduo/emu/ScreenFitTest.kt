@@ -87,4 +87,26 @@ class ScreenFitTest {
     fun integerScalingNeverGoesBelowTheVideoSize() {
         assertEquals(ViewportSize(240, 160), fit(200, 100, 240, 160, AspectRatio.ORIGINAL, true))
     }
+
+    @Test
+    fun snesOriginalIsTheFourThreeTvShapeLikeRetroArch() {
+        // A 2560x1600 tablet: 4:3 is 2133 wide, square 256x224 pixels (8:7) only 1829.
+        val tv = ScreenFit.viewport(2560, 1600, 256, 224, AspectRatio.ORIGINAL, false, originalShape = 4f / 3f)
+        assertEquals(ViewportSize(2133, 1600), tv)
+        assertEquals(ViewportSize(1829, 1600), fit(2560, 1600, 256, 224, AspectRatio.SQUARE_PIXELS, false))
+        // Integer scaling keeps each axis whole: 8 x 256 by 7 x 224, close to 4:3.
+        assertEquals(
+            ViewportSize(2048, 1568),
+            ScreenFit.viewport(2560, 1600, 256, 224, AspectRatio.ORIGINAL, true, originalShape = 4f / 3f),
+        )
+    }
+
+    @Test
+    fun prescaleSizeCoversTheViewportOnEachAxisOnItsOwn() {
+        // A 512-wide hi-res SNES frame shown 2133x1600: 5 columns and 8 rows per texel, not 8 and 8.
+        assertEquals(ViewportSize(2560, 1792), ScreenFit.prescaleSize(ViewportSize(2133, 1600), 512, 224))
+        assertEquals(ViewportSize(2304, 1792), ScreenFit.prescaleSize(ViewportSize(2133, 1600), 256, 224))
+        assertEquals(ViewportSize(2560, 1792), ScreenFit.prescaleSize(ViewportSize(2133, 1600), 512, 448))
+        assertEquals(ViewportSize(240, 160), ScreenFit.prescaleSize(ViewportSize(100, 80), 240, 160))
+    }
 }

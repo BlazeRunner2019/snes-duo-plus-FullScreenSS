@@ -286,7 +286,7 @@ internal object SingleScreenLayout {
 
     /** Fit the upstream display options inside this pane, without moving the controls or companion. */
     fun withDisplayOptions(base: Arrangement, nativeWidth: Int, nativeHeight: Int, aspect: AspectRatio,
-        integer: Boolean, wide: Boolean): Arrangement {
+        integer: Boolean, wide: Boolean, originalShape: Float = nativeWidth.toFloat() / nativeHeight): Arrangement {
         val gba = nativeWidth == WideView.FRAME_WIDTH && nativeHeight == WideView.FRAME_HEIGHT
         val enabledWide = wide && gba
         if (aspect == AspectRatio.ORIGINAL && !integer && !enabledWide) return base
@@ -297,7 +297,8 @@ internal object SingleScreenLayout {
             else nativeWidth
         // Upstream Wide view paints square pixels; explicit aspect overrides resume when it closes.
         val effectiveAspect = if (enabledWide && videoWidth > nativeWidth) AspectRatio.ORIGINAL else aspect
-        val viewport = ScreenFit.viewport(width, height, videoWidth, nativeHeight, effectiveAspect, integer)
+        val viewport = ScreenFit.viewport(width, height, videoWidth, nativeHeight, effectiveAspect, integer,
+            if (videoWidth == nativeWidth) originalShape else videoWidth.toFloat() / nativeHeight)
         // Very small split panes may be smaller than one native pixel scale. Keep the
         // surface within its pane; GameView handles the upstream integer viewport inside it.
         val w = min(area.width, viewport.width.toFloat())

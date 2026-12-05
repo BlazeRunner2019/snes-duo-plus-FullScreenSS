@@ -42,8 +42,9 @@ private val PREPARE_THREAD = Executors.newSingleThreadExecutor { Thread(it, "sla
 private class Prepared(val path: String, val plan: Long, val error: String?)
 
 /**
- * Blit of the emulator's RGBA8888 framebuffer (240x160 for GBA, 160x144 for GB/GBC) in the
- * chosen [AspectRatio], with a swappable post-process shader.
+ * Blit of the emulator's RGBA8888 framebuffer in the chosen [AspectRatio], with a swappable post-process shader.
+ * The picture is laid out as a [setVideoSize] game (256x224 for the SNES); the frame itself may be drawn at twice
+ * that on either axis (SNES hi-res and interlaced frames), which only makes the texture sharper.
  */
 class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(context, attrs) {
 
@@ -93,13 +94,18 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
     private var ready: ByteBuffer? = null      // under frameLock
     private var readyWidth = 0
     private var readyHeight = 0
+    private var readyTextureWidth = 0
+    private var readyTextureHeight = 0
     private var readySeq = 0L       // bumped for every frame the core finishes, so the GL thread uploads (and filters) each once
 
-    /** Call from the emu thread after each frame; keeps a copy of it and schedules a redraw on the GL thread. */
-    fun postFrame() {
+    /**
+     * Call from the emu thread after each frame, with the size the core drew it at ([NativeCore.frameWidth] x
+     * [NativeCore.frameHeight]); keeps a copy of it and schedules a redraw on the GL thread.
+     */
+    fun postFrame(textureWidth: Int, textureHeight: Int) {
         val source = frameBuffer
         val (width, height) = renderer.videoSize
-        val bytes = width * height * 4
+        val bytes = textureWidth * textureHeight * 4
         if (source != null && bytes > 0 && bytes <= source.capacity()) {
             val copy = back?.takeIf { it.capacity() >= bytes }
                 ?: ByteBuffer.allocateDirect(source.capacity()).order(ByteOrder.nativeOrder())
@@ -115,6 +121,8 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                 ready = copy
                 readyWidth = width
                 readyHeight = height
+                readyTextureWidth = textureWidth
+                readyTextureHeight = textureHeight
                 readySeq++
             }
         }
@@ -232,6 +240,8 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
         private var glFrame: ByteBuffer? = null
         private var glWidth = 0
         private var glHeight = 0
+        private var glTextureWidth = 0  // the frame's own size: up to twice [glWidth] x [glHeight] (SNES hi-res, interlace)
+        private var glTextureHeight = 0
         private var glSeq = 0L
 
         // The zoom: the game frame's rectangle (x, y, width, height in GL window pixels) as last shown, and the
@@ -359,9 +369,15 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             surfaceHeight = height
         }
 
+        /** The picture's size on this surface: the chosen [AspectRatio], "Original" being the SNES's 4:3 TV shape. */
+        private fun fit(videoWidth: Int, videoHeight: Int): ViewportSize = ScreenFit.viewport(
+            surfaceWidth, surfaceHeight, videoWidth, videoHeight, aspectOverride ?: aspect, integerScale,
+            originalShape = NativeCore.DISPLAY_ASPECT * videoWidth / NativeCore.FRAME_WIDTH * NativeCore.FRAME_HEIGHT / videoHeight,
+        )
+
         /** Viewport in the chosen [AspectRatio] (whole-number scaled if enabled), centered; black bars on the rest. */
         private fun applyViewport(videoWidth: Int, videoHeight: Int) {
-            val (width, height) = ScreenFit.viewport(surfaceWidth, surfaceHeight, videoWidth, videoHeight, aspectOverride ?: aspect, integerScale)
+            val (width, height) = fit(videoWidth, videoHeight)
             GLES20.glViewport((surfaceWidth - width) / 2, (surfaceHeight - height) / 2, width, height)
         }
 
@@ -380,32 +396,37 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                     glFrame = newest
                     glWidth = readyWidth
                     glHeight = readyHeight
+                    glTextureWidth = readyTextureWidth
+                    glTextureHeight = readyTextureHeight
                     glSeq = readySeq
                 }
             }
             val buffer = glFrame ?: return
+            // The game's size, for where and how big the picture goes; the texture's, for drawing it.
             videoWidth = glWidth
             videoHeight = glHeight
-            if (videoWidth <= 0 || videoHeight <= 0) return
+            val textureWidth = glTextureWidth
+            val textureHeight = glTextureHeight
+            if (videoWidth <= 0 || videoHeight <= 0 || textureWidth <= 0 || textureHeight <= 0) return
             if (glSeq != uploadedSeq) {
                 buffer.clear()
-                if (videoWidth == uploadedWidth && videoHeight == uploadedHeight) {
-                    GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, videoWidth, videoHeight, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buffer)
+                if (textureWidth == uploadedWidth && textureHeight == uploadedHeight) {
+                    GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, textureWidth, textureHeight, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buffer)
                 } else {
                     GLES20.glTexImage2D(
-                        GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, videoWidth, videoHeight, 0,
+                        GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, textureWidth, textureHeight, 0,
                         GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buffer,
                     )
-                    uploadedWidth = videoWidth
-                    uploadedHeight = videoHeight
+                    uploadedWidth = textureWidth
+                    uploadedHeight = textureHeight
                 }
                 uploadedSeq = glSeq
             }
             frameWidth = videoWidth
             frameHeight = videoHeight
 
-            val size = ScreenFit.viewport(surfaceWidth, surfaceHeight, videoWidth, videoHeight, aspectOverride ?: aspect, integerScale)
-            runChain(videoWidth, videoHeight, size)
+            val size = fit(videoWidth, videoHeight)
+            runChain(textureWidth, textureHeight, size)
             val x = (surfaceWidth - size.width) / 2
             val y = (surfaceHeight - size.height) / 2
             val frameRect = frameRect(x, y, size, videoWidth, videoHeight)
@@ -424,11 +445,11 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
             if ((tilt != TiltShift.OFF || shadows) && sizeTilt(size.width, size.height)) {
                 // Picture into an offscreen texture; then the ambient shadows (when on), then blurred sideways and up-down
                 // (when tilt-shift is on) onto the screen.
-                drawPicture(tiltFbos[0], 0, 0, size, videoWidth, videoHeight)
+                drawPicture(tiltFbos[0], 0, 0, size, textureWidth, textureHeight)
                 var from = 0 // which of the two offscreen textures holds the picture now
                 if (shadows) {
                     val last = tilt == TiltShift.OFF
-                    ambientPass(tiltTextures[from], if (last) target else tiltFbos[1 - from], if (last) x else 0, if (last) y else 0, size, videoWidth, videoHeight)
+                    ambientPass(tiltTextures[from], if (last) target else tiltFbos[1 - from], if (last) x else 0, if (last) y else 0, size, textureWidth, textureHeight)
                     if (!last) from = 1 - from
                 }
                 if (tilt != TiltShift.OFF) {
@@ -438,7 +459,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                 }
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
             } else {
-                drawPicture(target, x, y, size, videoWidth, videoHeight)
+                drawPicture(target, x, y, size, textureWidth, textureHeight)
             }
             if (target != 0 && animated != null) {
                 if (zoomingIn) drawSnapshotZoomed(animated)
@@ -628,7 +649,8 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
                 }
             }
             // The library chain already drew the picture at the viewport's size: show it 1:1, no whole-number prescale.
-            val sharp = !chainActive && !integerScale && prescaleReady && !ScreenFit.isWholeNumber(size, videoWidth, videoHeight)
+            // Integer scaling of a hi-res frame can still be an odd multiple of the 256-wide game: half a texel per column.
+            val sharp = !chainActive && prescaleReady && !ScreenFit.isWholeNumber(size, videoWidth, videoHeight)
             if (sharp && drawPrescaled(fbo, size, x, y, videoWidth, videoHeight)) return
 
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo)
@@ -699,9 +721,7 @@ class GameView(context: Context, attrs: AttributeSet? = null) : GLSurfaceView(co
 
         /** Game at a whole multiple of its size into an offscreen texture, then area-averaged onto the screen. False: couldn't. */
         private fun drawPrescaled(fbo: Int, size: ViewportSize, x: Int, y: Int, videoWidth: Int, videoHeight: Int): Boolean {
-            val factor = ScreenFit.prescale(size, videoWidth, videoHeight)
-            val width = videoWidth * factor
-            val height = videoHeight * factor
+            val (width, height) = ScreenFit.prescaleSize(size, videoWidth, videoHeight)
             if (width > MAX_PRESCALE_SIDE || height > MAX_PRESCALE_SIDE || !sizePrescale(width, height)) return false
 
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, prescaleFbo)
