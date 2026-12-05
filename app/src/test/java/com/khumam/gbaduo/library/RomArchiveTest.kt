@@ -127,7 +127,7 @@ class RomArchiveTest {
 
         assertEquals("minish.sfc", header.fileName)
         assertEquals(RomHeader.SIZE, header.bytes.size)
-        assertEquals("BZME", RomHeader.parse(header.fileName, header.bytes).gameCode)
+        assertEquals("BZME", String(header.bytes, 0xAC, 4, Charsets.US_ASCII))
     }
 
     /** STORED entries carry their size in the local header, like most zips made by zip tools. */
@@ -196,7 +196,7 @@ class RomArchiveTest {
 
         assertEquals("emerald.sfc", extracted.fileName)
         assertArrayEquals(rom, extracted.bytes)
-        assertEquals("BPEE", RomHeader.parse(header.fileName, header.bytes).gameCode)
+        assertEquals("BPEE", String(header.bytes, 0xAC, 4, Charsets.US_ASCII))
     }
 
     @Test

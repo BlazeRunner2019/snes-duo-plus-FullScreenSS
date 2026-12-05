@@ -20,8 +20,8 @@ class BuilderRomSourceTest {
                 z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry()
             }
         }
-        val out = ByteArrayOutputStream(); assertEquals("game.gba", BuilderRomSource.copy("game.zip", zipped.toByteArray().inputStream(), out))
-        assertArrayEquals(byteArrayOf(1,2,3), out.toByteArray())
+        // The automatic builder makes GBA companions only: the SNES ROM it finds first is refused.
+        assertThrows(IllegalArgumentException::class.java) { BuilderRomSource.copy("game.zip", zipped.toByteArray().inputStream(), ByteArrayOutputStream()) }
     }
     @Test fun `decompressed ROM limits and cancellation stop streaming`() {
         assertThrows(Exception::class.java) { BuilderRomSource.copy("big.gba", ByteArrayInputStream(ByteArray(20)), ByteArrayOutputStream(), maxRomBytes = 10) }
