@@ -55,7 +55,7 @@ class PlusUpgradeTest {
     }
     @Test fun existingNewChoicesWinOverLegacyPreferences() {
         context.getSharedPreferences("player", 0).edit().putBoolean("swap_ab", true).putString("shader_id", "gba_color").commit()
-        val custom = ControlScheme.DEFAULT.copy(buttons = ControlScheme.DEFAULT.buttons + (GbaKeys.A to KeyEvent.KEYCODE_BUTTON_X))
+        val custom = ControlScheme.DEFAULT.copy(buttons = ControlScheme.DEFAULT.buttons + (GbaKeys.A to KeyEvent.KEYCODE_BUTTON_C))
         ControlPrefs.save(context, custom)
         ShaderSettings.setDefault(context, ShaderChoice.Builtin(ShaderPreset.HQ2X))
         ColorSettings.setDefault(context, ColorCorrection.GBC)
@@ -68,7 +68,7 @@ class PlusUpgradeTest {
         val old = context.getSharedPreferences("player", 0)
         old.edit().putBoolean("swap_ab", true).commit()
         PlusUpgrade.migrate(context)
-        val custom = ControlScheme.DEFAULT.copy(buttons = ControlScheme.DEFAULT.buttons + (GbaKeys.A to KeyEvent.KEYCODE_BUTTON_X))
+        val custom = ControlScheme.DEFAULT.copy(buttons = ControlScheme.DEFAULT.buttons + (GbaKeys.A to KeyEvent.KEYCODE_BUTTON_C))
         ControlPrefs.save(context, custom)
         val encoded = context.getSharedPreferences("controls", 0).getString("scheme", null)
         old.edit().putBoolean("swap_ab", false).commit()

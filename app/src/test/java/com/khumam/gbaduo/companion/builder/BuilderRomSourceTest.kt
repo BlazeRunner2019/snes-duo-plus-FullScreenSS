@@ -16,7 +16,7 @@ class BuilderRomSourceTest {
     @Test fun `zip ROM follows existing first-ROM selection and ignores resource forks`() {
         val zipped = ByteArrayOutputStream()
         ZipOutputStream(zipped).use { z ->
-            for ((name, bytes) in listOf("__MACOSX/._game.gba" to byteArrayOf(9), "readme.txt" to byteArrayOf(8), "folder/game.gba" to byteArrayOf(1, 2, 3))) {
+            for ((name, bytes) in listOf("__MACOSX/._game.sfc" to byteArrayOf(9), "readme.txt" to byteArrayOf(8), "folder/game.sfc" to byteArrayOf(1, 2, 3))) {
                 z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry()
             }
         }

@@ -67,13 +67,13 @@ class ArtworkUiStateTest {
         val archive = ByteArrayOutputStream().also { target ->
             ZipOutputStream(target).use { zip ->
                 zip.putNextEntry(ZipEntry("readme.txt")); zip.write("notes".toByteArray()); zip.closeEntry()
-                zip.putNextEntry(ZipEntry("folder/Game (Vietnamese).gba")); zip.write(rom); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("folder/Game (Vietnamese).sfc")); zip.write(rom); zip.closeEntry()
             }
         }.toByteArray()
         val result = ArtworkRomReader.read("game.zip", ByteArrayInputStream(archive))
         assertEquals(rom.size.toLong(), result.size)
         assertEquals(CRC32().apply { update(rom) }.value, result.crc32)
-        assertEquals("Game (Vietnamese).gba", result.fileName)
+        assertEquals("Game (Vietnamese).sfc", result.fileName)
     }
 
     @Test fun oversizedRomAndArchiveDistractionsAreBounded() {

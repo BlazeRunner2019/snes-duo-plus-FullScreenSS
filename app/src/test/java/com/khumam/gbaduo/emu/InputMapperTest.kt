@@ -10,7 +10,7 @@ import android.view.KeyEvent.KEYCODE_BUTTON_R1
 import android.view.KeyEvent.KEYCODE_BUTTON_R2
 import android.view.KeyEvent.KEYCODE_BUTTON_SELECT
 import android.view.KeyEvent.KEYCODE_BUTTON_START
-import android.view.KeyEvent.KEYCODE_BUTTON_X
+import android.view.KeyEvent.KEYCODE_BUTTON_C
 import android.view.KeyEvent.KEYCODE_DPAD_LEFT
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
@@ -27,15 +27,15 @@ import org.junit.Test
 
 class InputMapperTest {
     @Test fun rewindLastsWhileItsButtonIsHeld() {
-        val scheme = (ControlScheme.DEFAULT.assignAction(HotkeyAction.REWIND, Binding.Single(KEYCODE_BUTTON_X)) as Change.Done).scheme
+        val scheme = (ControlScheme.DEFAULT.assignAction(HotkeyAction.REWIND, Binding.Single(KEYCODE_BUTTON_C)) as Change.Done).scheme
         val mapper = InputMapper(scheme)
-        assertEquals(KeyResult.Action(HotkeyAction.REWIND), mapper.onKey(KEYCODE_BUTTON_X, true))
+        assertEquals(KeyResult.Action(HotkeyAction.REWIND), mapper.onKey(KEYCODE_BUTTON_C, true))
         assertTrue(mapper.rewind())
-        assertEquals(KeyResult.Consumed, mapper.onKey(KEYCODE_BUTTON_X, true, repeatCount = 1))
+        assertEquals(KeyResult.Consumed, mapper.onKey(KEYCODE_BUTTON_C, true, repeatCount = 1))
         assertTrue(mapper.rewind())
-        assertEquals(KeyResult.Consumed, mapper.onKey(KEYCODE_BUTTON_X, false))
+        assertEquals(KeyResult.Consumed, mapper.onKey(KEYCODE_BUTTON_C, false))
         assertFalse(mapper.rewind())
-        mapper.onKey(KEYCODE_BUTTON_X, true)
+        mapper.onKey(KEYCODE_BUTTON_C, true)
         mapper.releaseAll()
         assertFalse(mapper.rewind())
     }
@@ -121,11 +121,11 @@ class InputMapperTest {
 
     @Test
     fun remappedKeyDrivesItsButton() {
-        val s = ControlScheme.DEFAULT.let { it.done(it.assignButton(GbaKeys.A, KEYCODE_BUTTON_X)) }
+        val s = ControlScheme.DEFAULT.let { it.done(it.assignButton(GbaKeys.A, KEYCODE_BUTTON_C)) }
         val mapper = InputMapper(s)
-        mapper.onKey(KEYCODE_BUTTON_X, down = true)
+        mapper.onKey(KEYCODE_BUTTON_C, down = true)
         assertEquals(GbaKeys.A, mapper.keys())
-        assertEquals(KeyResult.Consumed, mapper.onKey(KEYCODE_BUTTON_X, down = false))
+        assertEquals(KeyResult.Consumed, mapper.onKey(KEYCODE_BUTTON_C, down = false))
         // BUTTON_A was swapped onto the button X used to be... X was free, so A is unused now.
         assertEquals(KeyResult.Ignored, mapper.onKey(KEYCODE_BUTTON_A, down = true))
     }
@@ -199,7 +199,7 @@ class InputMapperTest {
     @Test
     fun hotkeyOnlyActionOnGameButtonFiresOnlyWithHotkey() {
         var s = ControlScheme.DEFAULT
-        s = s.done(s.setHotkeyButton(KEYCODE_BUTTON_X))
+        s = s.done(s.setHotkeyButton(KEYCODE_BUTTON_C))
         s = s.done(s.assignAction(HotkeyAction.QUICK_SAVE, Binding.Single(KEYCODE_BUTTON_A)))
         s = s.done(s.assignAction(HotkeyAction.EXIT, Binding.Single(KEYCODE_BUTTON_START)))
         val mapper = InputMapper(s)
@@ -209,13 +209,13 @@ class InputMapperTest {
         mapper.onKey(KEYCODE_BUTTON_A, down = false)
         assertEquals(0, mapper.keys())
 
-        mapper.onKey(KEYCODE_BUTTON_X, down = true)
+        mapper.onKey(KEYCODE_BUTTON_C, down = true)
         assertEquals(KeyResult.Action(HotkeyAction.QUICK_SAVE), mapper.onKey(KEYCODE_BUTTON_A, down = true))
         assertEquals(0, mapper.keys())
         mapper.onKey(KEYCODE_BUTTON_A, down = false)
         assertEquals(KeyResult.Action(HotkeyAction.EXIT), mapper.onKey(KEYCODE_BUTTON_START, down = true))
         mapper.onKey(KEYCODE_BUTTON_START, down = false)
-        mapper.onKey(KEYCODE_BUTTON_X, down = false)
+        mapper.onKey(KEYCODE_BUTTON_C, down = false)
         assertEquals(0, mapper.keys())
 
         mapper.onKey(KEYCODE_BUTTON_START, down = true)
