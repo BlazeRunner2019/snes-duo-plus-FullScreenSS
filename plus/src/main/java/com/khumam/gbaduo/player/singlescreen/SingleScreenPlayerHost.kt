@@ -43,12 +43,14 @@ internal class SingleScreenPlayerHost(
         private set
     internal val screensSwapped get() = screenMode == ScreenMode.COMPANION_FIRST
     internal val companionVisible get() = companionFrame.visibility == VISIBLE
-    /** The player's choice; it takes effect only while a companion pack is running. */
-    internal var touchControlsHidden = displayPreferences.getBoolean("touch_controls_hidden", true)
+    /** The player's choice; shown by default so a fresh install without a controller can still play. */
+    internal var touchControlsHidden = displayPreferences.getBoolean("touch_controls_hidden", false)
         private set
     private var companionPackActive = false
     /** Screens fill the window and only Menu and Swap stay on screen. */
-    internal val fillsScreen get() = companionPackActive && touchControlsHidden
+    internal val fillsScreen get() = touchControlsHidden
+    /** With no companion pack running, a filled screen shows the game alone instead of an empty pane. */
+    private val gameOnlyLayout get() = screenMode == ScreenMode.GAME_ONLY || (fillsScreen && !companionPackActive)
     /** The player's choice: drop the bar and frames and float Menu and Swap over the screens. */
     internal var borderlessScreen = displayPreferences.getBoolean("borderless_screen", false)
         private set
@@ -162,6 +164,7 @@ internal class SingleScreenPlayerHost(
         releaseControls()
         val fill = fillsScreen
         val floating = isBorderless
+        companionFrame.visibility = if (gameOnlyLayout) GONE else VISIBLE
         controls.forEach { (control, view) ->
             view.visibility = if (!fill || control == Control.MENU || control == Control.SWAP) VISIBLE else GONE
             view.alpha = if (floating && (control == Control.MENU || control == Control.SWAP)) FLOATING_ALPHA else 1f
@@ -202,7 +205,7 @@ internal class SingleScreenPlayerHost(
     }
 
     private fun applyScreenMode() {
-        companionFrame.visibility = if (screenMode == ScreenMode.GAME_ONLY) GONE else VISIBLE
+        companionFrame.visibility = if (gameOnlyLayout) GONE else VISIBLE
         controls.getValue(Control.SWAP).contentDescription = when (screenMode) {
             ScreenMode.GAME_FIRST -> "Game first. Swap to companion first"
             ScreenMode.COMPANION_FIRST -> "Companion first. Swap to game only"
@@ -264,7 +267,7 @@ internal class SingleScreenPlayerHost(
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
         val base = SingleScreenLayout.arrange(w.toFloat(), h.toFloat(), resources.displayMetrics.density,
-            gameAspect, portraitTopInset, screensSwapped, gameOnly = screenMode == ScreenMode.GAME_ONLY, fill = fillsScreen,
+            gameAspect, portraitTopInset, screensSwapped, gameOnly = gameOnlyLayout, fill = fillsScreen,
             borderless = isBorderless)
         arrangement = SingleScreenLayout.withDisplayOptions(base, nativeWidth, nativeHeight, aspect, integerScaling, wideView)
         fun measure(view: View, rect: SingleScreenLayout.Rect) = view.measure(
