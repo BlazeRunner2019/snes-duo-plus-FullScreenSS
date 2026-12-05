@@ -93,9 +93,14 @@ class SnesPacksTest {
         val (dir, manifest) = manifest(id)
         val builtIn = CssParser.parse(File("src/main/assets/${PackStyles.BUILT_IN_ASSET}").readText())
         val styles = PackStyles.forPack(manifest, dir)
-        styles.forEach { assertTrue("$id CSS warnings: ${it.warnings}", it.warnings.isEmpty()) }
         val layout = LayoutParser.parseWithWarnings(File(dir, manifest.layoutFile).readText())
-        assertTrue("$id layout warnings: ${layout.warnings}", layout.warnings.isEmpty())
+        val warnings = styles.flatMap { it.warnings } + layout.warnings
+        if (warnings.isNotEmpty()) {
+            // CI shows only the assertion's line: keep the list beside the pictures (the uploaded artifact).
+            output.mkdirs()
+            File(output, "$name-warnings.txt").writeText(warnings.joinToString("\n"))
+        }
+        assertTrue("$id CSS/layout warnings: $warnings", warnings.isEmpty())
 
         val platform = AndroidCompanionPlatform(dir, (listOf(builtIn) + styles).flatMap { it.fontFaces })
         val tree = CompanionTree(layout.root, listOf(builtIn), styles, platform::loadImage)
@@ -106,6 +111,10 @@ class SnesPacksTest {
             Box(Modifier.fillMaxSize().background(ComposeColor.Black)) { CompanionScreen(tree, platform) }
         }
         compose.waitForIdle()
+        if (tree.warnings.isNotEmpty()) {
+            output.mkdirs()
+            File(output, "$name-style-warnings.txt").writeText(tree.warnings.joinToString("\n"))
+        }
         assertTrue("$id style warnings: ${tree.warnings}", tree.warnings.isEmpty())
         val bitmap = capture()
         output.mkdirs()

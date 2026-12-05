@@ -38,7 +38,7 @@
 
 .vitals { gap: 8px; }
 .energy-panel {
-    flex: 1 1 0;
+    flex: 1;
     gap: 6px;
     padding: 8px 10px;
     border-radius: 6px;
@@ -59,7 +59,7 @@
 .reserve-bar > fill { background: var(--orange); border-radius: 3px; }
 .reserve-bar > label { font-size: 8px; }
 
-.ammo { flex: 1 1 0; gap: 6px; }
+.ammo { flex: 1; gap: 6px; }
 .ammo-row {
     align-items: center;
     justify-content: space-between;
