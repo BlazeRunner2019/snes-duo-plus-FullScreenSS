@@ -12,7 +12,8 @@ Companion packs for SNES Duo Plus. Each folder is one pack: zip the folder's **c
 What each shows (details and RAM addresses in each pack's `NOTES.md`):
 
 - **Secret of Mana**: the location, party HP/MP/levels, each hero's stats, gear and action grid, all armor
-  owned and who wears it, each weapon's forged form, consumables and Mana seeds, in tabs.
+  owned and who wears it, each weapon's forged form, consumables and Mana seeds, in tabs. It can also swap
+  armor and move the action grid marker from the companion screen (with your permission; see its `NOTES.md`).
 - **Super Metroid**: four pages switched with L / R like the pause screen: the area map with Samus on it,
   status (beams, suits, items, ammo), sectors (each area's items and bosses) and a mission log.
 - **Donkey Kong Country 2**: lives, coins, KONG letters, and each world's levels with their clear, bonus and
@@ -46,7 +47,8 @@ the pack for it.
 and 7F; the first 8 KB also appears at `0x0000`-`0x1FFF` of banks 00-3F and 80-BF), and the cartridge's
 save RAM from `0x1000000`. The ROM, video memory and I/O registers can't be read, so a pack's tables
 (names, level lists, Super Metroid's room maps) live in its own Lua files, and any picture is drawn from
-those with `gfx.tilemap` given Lua strings for tiles, map and palette. These packs only read; none asks for `memory-write`.
+those with `gfx.tilemap` given Lua strings for tiles, map and palette. Super Metroid and Donkey Kong Country 2 only read. Secret of Mana asks for `memory-write` and declares the
+only addresses it writes in its manifest's `writes`.
 
 ## Tests
 

@@ -11,6 +11,7 @@
 #include "bus.h"
 #include "fake_bus.h"
 #include "script.h"
+#include "lua.h"
 
 static int failures = 0;
 static int checks = 0;
@@ -298,10 +299,108 @@ static void donkey_kong_country_2(void) {
     CHECK_PACK(pack, "{ world = 42 }", "eq(r.world.name, 'Gangplank Galleon', 'world')");
 }
 
+
+/* ---- Tap actions that change the game ---------------------------------------------------------- */
+
+struct Args { int n; const char* v[4]; };
+
+static void push_strings(lua_State* L, void* userdata) {
+    struct Args* a = userdata;
+    for (int i = 0; i < a->n; i++) lua_pushstring(L, a->v[i]);
+}
+
+/* Loads [pack]'s main.lua, calls actions.<name>(args) as a tap ([may_write]: the player allowed it), then the
+   next update(): its snapshot JSON (caller frees), or NULL. */
+static char* tap(const char* pack, const char* name, struct Args args, bool may_write) {
+    char dir[1024], path[1100];
+    snprintf(dir, sizeof(dir), "%s/%s", packsRoot, pack);
+    snprintf(path, sizeof(path), "%s/main.lua", dir);
+    char* main = read_file(path);
+    char* snapshot = NULL;
+    if (gbaduo_script_load(main, dir)) {
+        free(gbaduo_script_action(name, push_strings, &args, args.n, may_write));
+        snapshot = gbaduo_script_tick();
+    }
+    gbaduo_script_unload();
+    free(main);
+    return snapshot;
+}
+
+static void expect(bool ok, const char* what, int line) {
+    checks++;
+    if (!ok) { failures++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, line, what); }
+}
+#define EXPECT(cond) expect((cond), #cond, __LINE__)
+
+static uint8_t peek(uint32_t a) { return fake_peek(0x7E0000u + a); }
+
+/* Secret of Mana's manifest `writes`, as the app hands them over (PackManifestTest checks the parse). */
+static void mana_write_ranges(void) {
+    static const uint32_t starts[] = {0x7EE1A5, 0x7EE3A5, 0x7EE5A5, 0x7EE1E0, 0x7EE3E0, 0x7EE5E0, 0x7ECC24, 0x7ECC73, 0x7ECC7A};
+    static const uint32_t ends[] = {0x7EE1A6, 0x7EE3A6, 0x7EE5A6, 0x7EE1E2, 0x7EE3E2, 0x7EE5E2, 0x7ECC47, 0x7ECC75, 0x7ECC7C};
+    gbaduo_script_set_write_ranges(starts, ends, 9);
+}
+
+static void secret_of_mana_edits(void) {
+    const char* pack = "secret-of-mana-companion";
+    fake_reset(GBADUO_BUS_SNES);
+    mana_write_ranges();
+    // The boy (0x80) wears Steel Cap (0x06), defense 40; the girl (0x81) Hair Ribbon (0x02).
+    poke8(0xE180, 0x80); poke16(0xE184, 300); poke16(0xE182, 300); poke8(0xE1E0, 0x06); poke16(0xE1A5, 40);
+    poke8(0xE380, 0x81); poke16(0xE384, 200); poke16(0xE382, 200); poke8(0xE3E0, 0x02); poke16(0xE3A5, 30);
+    poke8(0xCC24, 0x06 | 0x40); poke8(0xCC25, 0x02 | 0x80); poke8(0xCC26, 0x0B); poke8(0xCC27, 0xFF);   // + a spare Circlet
+    poke8(0xCC7A, 15); poke8(0xCC73, 3);
+
+    // Without the player's permission nothing changes.
+    free(tap(pack, "equip", (struct Args){3, {"128", "head", "2"}}, false));
+    EXPECT(peek(0xE1E0) == 0x06);
+    EXPECT(peek(0xCC26) == 0x0B);
+
+    // Circlet (defense 38) on the boy instead of Steel Cap (13): marks moved, defense +25.
+    char* r = tap(pack, "equip", (struct Args){3, {"128", "head", "2"}}, true);
+    EXPECT(r && strstr(r, "\"notice\":\"Equipped.\""));
+    free(r);
+    EXPECT(peek(0xE1E0) == 0x0B);
+    EXPECT(peek(0xCC26) == (0x0B | 0x40));
+    EXPECT(peek(0xCC24) == 0x06);
+    EXPECT(peek(0xE1A5) == 65 && peek(0xE1A6) == 0);
+    EXPECT(peek(0xCC25) == (0x02 | 0x80));   // the girl's ribbon untouched
+
+    // The girl's ribbon can't go on the boy.
+    r = tap(pack, "equip", (struct Args){3, {"128", "head", "1"}}, true);
+    EXPECT(r && strstr(r, "worn by the girl"));
+    free(r);
+    EXPECT(peek(0xE1E0) == 0x0B);
+
+    // Taking it off: nothing worn (0x00), defense back down.
+    free(tap(pack, "unequip", (struct Args){2, {"128", "head"}}, true));
+    EXPECT(peek(0xE1E0) == 0x00);
+    EXPECT(peek(0xCC26) == 0x0B);
+    EXPECT(peek(0xE1A5) == 27);
+
+    // The action grid: cell 6 (row 1, column 2) is the upper right quadrant (2).
+    free(tap(pack, "grid", (struct Args){2, {"128", "6"}}, true));
+    EXPECT(peek(0xCC7A) == 6);
+    EXPECT(peek(0xCC73) == 2);
+    free(tap(pack, "grid", (struct Args){2, {"129", "12"}}, true));
+    EXPECT(peek(0xCC7B) == 12);
+    EXPECT(peek(0xCC74) == 1);
+
+    // The app refuses a write outside the manifest's ranges, even with permission.
+    static const uint32_t gridOnly[] = {0x7ECC7A}, gridOnlyEnd[] = {0x7ECC7C};
+    gbaduo_script_set_write_ranges(gridOnly, gridOnlyEnd, 1);
+    r = tap(pack, "grid", (struct Args){2, {"128", "9"}}, true);
+    EXPECT(r && strstr(r, "outside the addresses"));
+    free(r);
+    EXPECT(peek(0xCC73) == 2);
+    gbaduo_script_set_write_ranges(NULL, NULL, -1);
+}
+
 int main(int argc, char** argv) {
     if (argc > 1) packsRoot = argv[1];
     super_metroid();
     secret_of_mana();
+    secret_of_mana_edits();
     donkey_kong_country_2();
     printf("snes packs: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

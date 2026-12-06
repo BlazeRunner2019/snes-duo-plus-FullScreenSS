@@ -5,7 +5,6 @@
   {
    "type": "column",
    "class": "waiting",
-   "visibleIf": "$waiting",
    "children": [
     {
      "type": "text",
@@ -17,7 +16,8 @@
      "class": "waiting-text",
      "text": "{waiting}"
     }
-   ]
+   ],
+   "visibleIf": "$waiting"
   },
   {
    "type": "column",
@@ -29,7 +29,7 @@
      "children": [
       {
        "type": "row",
-       "class": "header",
+       "class": "header panel",
        "children": [
         {
          "type": "text",
@@ -79,24 +79,7 @@
           "items": "$party",
           "template": {
            "type": "column",
-           "class": "hero",
-           "classIf": {
-            "down": "$down",
-            "low": "$low"
-           },
-           "bindStyle": {
-            "--hero": "{color}"
-           },
-           "onClick": [
-            {
-             "set": {
-              "selected": "{@index}"
-             }
-            },
-            {
-             "navigate": "hero"
-            }
-           ],
+           "class": "hero card panel",
            "children": [
             {
              "type": "row",
@@ -105,11 +88,19 @@
               {
                "type": "text",
                "class": "hero-name",
-               "text": "{name}"
+               "text": "{name}",
+               "bindStyle": {
+                "color": "{color}"
+               }
               },
               {
                "type": "text",
-               "class": "hero-level",
+               "class": "role",
+               "text": "{role}"
+              },
+              {
+               "type": "text",
+               "class": "lv",
                "text": "Lv {level}"
               }
              ]
@@ -135,7 +126,6 @@
             {
              "type": "row",
              "class": "meter",
-             "visibleIf": "$hasMp",
              "children": [
               {
                "type": "text",
@@ -149,12 +139,27 @@
                "maxKey": "$maxMp",
                "label": "{mp}/{maxMp}"
               }
-             ]
+             ],
+             "visibleIf": "$hasMp"
             },
             {
              "type": "text",
              "class": "exp",
              "text": "EXP {exp}"
+            }
+           ],
+           "classIf": {
+            "down": "$down",
+            "low": "$low"
+           },
+           "onClick": [
+            {
+             "set": {
+              "selected": "{@index}"
+             }
+            },
+            {
+             "navigate": "hero"
             }
            ]
           }
@@ -162,7 +167,7 @@
          {
           "type": "text",
           "class": "hint",
-          "text": "Tap a hero for stats, gear, weapons, magic and the action grid"
+          "text": "Tap a hero for stats, gear and the action grid"
          }
         ]
        }
@@ -171,71 +176,83 @@
        "name": "hero",
        "child": {
         "type": "column",
-        "class": "page detail",
-        "bindStyle": {
-         "--hero": "{detail.color}"
-        },
+        "class": "page",
         "children": [
          {
-          "type": "row",
-          "class": "detail-head",
-          "children": [
-           {
-            "type": "button",
-            "class": "back",
-            "text": "‹ Party",
-            "onClick": "back"
-           },
-           {
-            "type": "text",
-            "class": "detail-name",
-            "text": "{detail.name}"
-           },
-           {
-            "type": "text",
-            "class": "detail-level",
-            "text": "Lv {detail.level} · EXP {detail.exp}"
-           }
-          ]
-         },
-         {
-          "type": "row",
-          "class": "detail-meters",
+          "type": "column",
+          "class": "dhead panel",
           "children": [
            {
             "type": "row",
-            "class": "meter",
+            "class": "hero-head",
             "children": [
              {
-              "type": "text",
-              "class": "meter-label",
-              "text": "HP"
+              "type": "button",
+              "class": "back",
+              "children": [
+               {
+                "type": "text",
+                "class": "back-t",
+                "text": "‹ Party"
+               }
+              ],
+              "onClick": "back"
              },
              {
-              "type": "bar",
-              "class": "hp",
-              "value": "$detail.hp",
-              "maxKey": "$detail.maxHp",
-              "label": "{detail.hp}/{detail.maxHp}"
+              "type": "text",
+              "class": "hero-name big",
+              "text": "{detail.name}",
+              "bindStyle": {
+               "color": "{detail.color}"
+              }
+             },
+             {
+              "type": "text",
+              "class": "lv",
+              "text": "Lv {detail.level} · EXP {detail.exp}"
              }
             ]
            },
            {
             "type": "row",
-            "class": "meter",
-            "visibleIf": "$detail.hasMp",
+            "class": "meters",
             "children": [
              {
-              "type": "text",
-              "class": "meter-label",
-              "text": "MP"
+              "type": "row",
+              "class": "meter",
+              "children": [
+               {
+                "type": "text",
+                "class": "meter-label",
+                "text": "HP"
+               },
+               {
+                "type": "bar",
+                "class": "hp",
+                "value": "$detail.hp",
+                "maxKey": "$detail.maxHp",
+                "label": "{detail.hp}/{detail.maxHp}"
+               }
+              ]
              },
              {
-              "type": "bar",
-              "class": "mp",
-              "value": "$detail.mp",
-              "maxKey": "$detail.maxMp",
-              "label": "{detail.mp}/{detail.maxMp}"
+              "type": "row",
+              "class": "meter",
+              "children": [
+               {
+                "type": "text",
+                "class": "meter-label",
+                "text": "MP"
+               },
+               {
+                "type": "bar",
+                "class": "mp",
+                "value": "$detail.mp",
+                "maxKey": "$detail.maxMp",
+                "label": "{detail.mp}/{detail.maxMp}"
+               }
+              ],
+              "visibleIf": "$detail.hasMp"
              }
             ]
            }
@@ -243,33 +260,33 @@
          },
          {
           "type": "row",
-          "class": "columns",
+          "class": "cols",
           "children": [
            {
             "type": "column",
-            "class": "col",
+            "class": "col3 panel",
             "children": [
              {
               "type": "text",
-              "class": "section",
+              "class": "sec",
               "text": "Stats"
              },
              {
               "type": "list",
-              "class": "stats",
+              "class": "kvs",
               "items": "$detail.stats",
               "template": {
                "type": "row",
-               "class": "stat",
+               "class": "kv",
                "children": [
                 {
                  "type": "text",
-                 "class": "stat-name",
+                 "class": "k",
                  "text": "{name}"
                 },
                 {
                  "type": "text",
-                 "class": "stat-value",
+                 "class": "v",
                  "text": "{value}"
                 }
                ]
@@ -277,20 +294,20 @@
              },
              {
               "type": "list",
-              "class": "stats combat",
+              "class": "kvs",
               "items": "$detail.combat",
               "template": {
                "type": "row",
-               "class": "stat",
+               "class": "kv",
                "children": [
                 {
                  "type": "text",
-                 "class": "stat-name",
+                 "class": "k",
                  "text": "{name}"
                 },
                 {
                  "type": "text",
-                 "class": "stat-value",
+                 "class": "v",
                  "text": "{value}"
                 }
                ]
@@ -300,69 +317,74 @@
            },
            {
             "type": "column",
-            "class": "col",
+            "class": "col3 panel",
             "children": [
              {
               "type": "text",
-              "class": "section",
+              "class": "sec",
               "text": "Weapons"
              },
              {
               "type": "list",
-              "class": "skills",
+              "class": "kvs",
               "items": "$detail.weapons",
               "template": {
                "type": "row",
-               "class": "skill",
-               "classIf": {
-                "equipped": "$equipped"
-               },
+               "class": "kv",
                "children": [
                 {
                  "type": "text",
-                 "class": "skill-name",
+                 "class": "k",
                  "text": "{name}"
                 },
                 {
                  "type": "text",
-                 "class": "skill-value",
+                 "class": "v",
                  "text": "{text}"
                 }
-               ]
+               ],
+               "classIf": {
+                "eq": "$equipped"
+               }
               }
              }
             ]
            },
            {
             "type": "column",
-            "class": "col",
-            "visibleIf": "$detail.hasMagic",
+            "class": "col3 panel",
             "children": [
              {
               "type": "text",
-              "class": "section",
+              "class": "sec",
               "text": "Magic"
              },
              {
               "type": "list",
-              "class": "skills",
+              "class": "kvs",
               "items": "$detail.magic",
               "template": {
                "type": "row",
-               "class": "skill",
+               "class": "kv",
                "children": [
                 {
                  "type": "text",
-                 "class": "skill-name",
+                 "class": "k",
                  "text": "{name}"
                 },
                 {
                  "type": "text",
-                 "class": "skill-value",
+                 "class": "v",
                  "text": "{text}"
                 }
                ]
               }
+             },
+             {
+              "type": "text",
+              "class": "none",
+              "text": "No magic",
+              "visibleIf": "$detail.noMagic"
              }
             ]
            }
@@ -370,50 +392,61 @@
          },
          {
           "type": "row",
-          "class": "columns",
+          "class": "cols",
           "children": [
            {
             "type": "column",
-            "class": "col",
+            "class": "col2 panel",
             "children": [
              {
               "type": "text",
-              "class": "section",
-              "text": "Equipped"
+              "class": "sec",
+              "text": "Equipped · tap to change"
              },
              {
               "type": "row",
-              "class": "stat",
+              "class": "kv",
               "children": [
                {
                 "type": "text",
-                "class": "stat-name",
+                "class": "k",
                 "text": "Weapon"
                },
                {
                 "type": "text",
-                "class": "stat-value",
+                "class": "v",
                 "text": "{detail.weapon}"
                }
               ]
              },
              {
               "type": "list",
-              "class": "stats",
+              "class": "kvs",
               "items": "$detail.gear",
               "template": {
                "type": "row",
-               "class": "stat",
+               "class": "kv tap",
                "children": [
                 {
                  "type": "text",
-                 "class": "stat-name",
+                 "class": "k",
                  "text": "{slot}"
                 },
                 {
                  "type": "text",
-                 "class": "stat-value",
+                 "class": "v",
                  "text": "{name}"
+                }
+               ],
+               "onClick": [
+                {
+                 "set": {
+                  "picking": "{key}",
+                  "pick": "-1"
+                 }
+                },
+                {
+                 "navigate": "equip"
                 }
                ]
               }
@@ -422,16 +455,16 @@
            },
            {
             "type": "column",
-            "class": "col",
+            "class": "col2 panel",
             "children": [
              {
               "type": "text",
-              "class": "section",
-              "text": "Action grid"
+              "class": "sec",
+              "text": "Action grid · tap a square"
              },
              {
               "type": "row",
-              "class": "grid-row",
+              "class": "gridrow",
               "children": [
                {
                 "type": "list",
@@ -440,22 +473,191 @@
                 "template": {
                  "type": "box",
                  "class": "cell",
+                 "children": [],
                  "classIf": {
                   "on": "$on"
                  },
-                 "children": []
+                 "onClick": {
+                  "call": "grid",
+                  "args": [
+                   "{detail.graphic}",
+                   "{cell}"
+                  ]
+                 }
                 }
                },
                {
                 "type": "text",
-                "class": "grid-text",
+                "class": "gtext",
                 "text": "{detail.grid.text}"
                }
               ]
+             },
+             {
+              "type": "text",
+              "class": "notice",
+              "text": "{notice}",
+              "visibleIf": "$hasNotice"
              }
             ]
            }
           ]
+         }
+        ]
+       }
+      },
+      {
+       "name": "equip",
+       "child": {
+        "type": "column",
+        "class": "page",
+        "children": [
+         {
+          "type": "row",
+          "class": "header panel",
+          "children": [
+           {
+            "type": "button",
+            "class": "back",
+            "children": [
+             {
+              "type": "text",
+              "class": "back-t",
+              "text": "‹ Back"
+             }
+            ],
+            "onClick": [
+             {
+              "set": {
+               "picking": ""
+              }
+             },
+             {
+              "back": true
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "class": "place",
+            "text": "{detail.name} · {picker.slot}"
+           },
+           {
+            "type": "button",
+            "class": "perm",
+            "children": [
+             {
+              "type": "text",
+              "class": "perm-t",
+              "text": "Editing: {_writePermLabel}"
+             }
+            ],
+            "onClick": {
+             "call": "writePermission"
+            }
+           }
+          ]
+         },
+         {
+          "type": "list",
+          "class": "picks",
+          "items": "$picker.items",
+          "template": {
+           "type": "row",
+           "class": "pick",
+           "children": [
+            {
+             "type": "text",
+             "class": "pick-name",
+             "text": "{name}"
+            },
+            {
+             "type": "text",
+             "class": "pick-def",
+             "text": "{def}"
+            },
+            {
+             "type": "text",
+             "class": "pick-who",
+             "text": "{who}"
+            }
+           ],
+           "classIf": {
+            "on": "$picked",
+            "mine": "$mine",
+            "other": "$other"
+           },
+           "onClick": {
+            "set": {
+             "pick": "{index}"
+            }
+           }
+          }
+         },
+         {
+          "type": "text",
+          "class": "none",
+          "text": "Nothing owned for this slot yet",
+          "visibleIf": "$picker.empty"
+         },
+         {
+          "type": "box",
+          "class": "grow",
+          "children": []
+         },
+         {
+          "type": "row",
+          "class": "confirm panel",
+          "children": [
+           {
+            "type": "text",
+            "class": "question",
+            "text": "{picker.question}"
+           },
+           {
+            "type": "button",
+            "class": "ok",
+            "children": [
+             {
+              "type": "text",
+              "class": "ok-t",
+              "text": "Equip"
+             }
+            ],
+            "onClick": {
+             "call": "equip",
+             "args": [
+              "{picker.graphic}",
+              "{picker.key}",
+              "{picker.index}"
+             ]
+            },
+            "visibleIf": "$picker.chosen"
+           },
+           {
+            "type": "button",
+            "class": "cancel",
+            "children": [
+             {
+              "type": "text",
+              "class": "ok-t",
+              "text": "Take off"
+             }
+            ],
+            "onClick": {
+             "call": "unequip",
+             "args": [
+              "{picker.graphic}",
+              "{picker.key}"
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "class": "notice",
+          "text": "The app saves a state first (Load state > Before pack changes). Defense updates now; evade and magic defense when the game next recalculates them."
          }
         ]
        }
@@ -468,38 +670,38 @@
         "children": [
          {
           "type": "list",
-          "class": "columns gear-cols",
+          "class": "cols",
           "items": "$gear",
           "template": {
            "type": "column",
-           "class": "col",
+           "class": "tall3 panel",
            "children": [
             {
              "type": "text",
-             "class": "section",
+             "class": "sec",
              "text": "{title}"
             },
             {
              "type": "list",
-             "class": "skills",
+             "class": "kvs",
              "items": "$items",
              "template": {
               "type": "row",
-              "class": "skill",
+              "class": "kv",
               "children": [
                {
                 "type": "text",
-                "class": "skill-name",
+                "class": "k",
                 "text": "{name}"
                },
                {
                 "type": "text",
-                "class": "skill-value",
+                "class": "v",
                 "text": "{who}"
                }
               ],
               "classIf": {
-               "equipped": "$worn"
+               "eq": "$worn"
               }
              }
             }
@@ -517,30 +719,30 @@
         "children": [
          {
           "type": "list",
-          "class": "weapon-list",
+          "class": "wlist",
           "items": "$weapons",
           "template": {
            "type": "row",
-           "class": "weapon",
+           "class": "wrow panel",
            "children": [
             {
              "type": "text",
-             "class": "weapon-kind",
+             "class": "wkind",
              "text": "{kind}"
             },
             {
              "type": "text",
-             "class": "weapon-name",
+             "class": "wname",
              "text": "{name}"
             },
             {
              "type": "text",
-             "class": "weapon-level",
+             "class": "wlv",
              "text": "{level}"
             },
             {
              "type": "text",
-             "class": "weapon-who",
+             "class": "wwho",
              "text": "{who}"
             }
            ],
@@ -560,38 +762,38 @@
         "children": [
          {
           "type": "row",
-          "class": "columns",
+          "class": "cols",
           "children": [
            {
             "type": "column",
-            "class": "col",
+            "class": "tall2 panel",
             "children": [
              {
               "type": "text",
-              "class": "section",
+              "class": "sec",
               "text": "Items"
              },
              {
               "type": "list",
-              "class": "skills",
+              "class": "kvs",
               "items": "$items",
               "template": {
                "type": "row",
-               "class": "skill",
+               "class": "kv",
                "children": [
                 {
                  "type": "text",
-                 "class": "skill-name",
+                 "class": "k",
                  "text": "{name}"
                 },
                 {
                  "type": "text",
-                 "class": "skill-value",
+                 "class": "v",
                  "text": "x{count}"
                 }
                ],
                "classIf": {
-                "none": "$none"
+                "dim": "$none"
                }
               }
              }
@@ -599,20 +801,20 @@
            },
            {
             "type": "column",
-            "class": "col",
+            "class": "tall2 panel",
             "children": [
              {
               "type": "row",
-              "class": "section-row",
+              "class": "sec-row",
               "children": [
                {
                 "type": "text",
-                "class": "section",
+                "class": "sec",
                 "text": "Mana seeds"
                },
                {
                 "type": "text",
-                "class": "section seed-count",
+                "class": "sec right",
                 "text": "{seedText}"
                }
               ]
