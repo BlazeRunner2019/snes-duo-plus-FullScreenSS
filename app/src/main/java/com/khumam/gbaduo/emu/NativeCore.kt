@@ -89,6 +89,8 @@ object NativeCore {
     /** Between frames: the rate [audio] delivers samples at (the speaker's rate, nudged by AudioOut's rate control). */
     external fun setAudioRate(rate: Double)
 
+    /** Restarts the loaded game, like the console's reset button. The save file is kept. */
+    external fun reset()
     external fun saveState(path: String): Boolean
     external fun loadState(path: String): Boolean
     external fun gameCode(): String

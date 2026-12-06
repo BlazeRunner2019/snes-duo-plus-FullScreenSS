@@ -676,6 +676,11 @@ static bool write_file(const char* path, const void* data, size_t size) {
     return fclose(file) == 0 && ok;
 }
 
+JNIEXPORT void JNICALL
+Java_com_khumam_gbaduo_emu_NativeCore_reset(JNIEnv* env, jobject thiz) {
+    if (g.loaded) g.api.reset();
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_khumam_gbaduo_emu_NativeCore_saveState(JNIEnv* env, jobject thiz, jstring path) {
     size_t size = gbaduo_state_size();
