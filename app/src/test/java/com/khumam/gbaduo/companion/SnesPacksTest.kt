@@ -56,6 +56,9 @@ class SnesPacksTest {
         "donkey-kong-country-2-companion" to listOf(0x006364DBL, 0x4E2D90F4L, 0x46272B03L, 0x24AAE139L),
     )
 
+    /** Packs that may change the game (gear swaps, the action grid), with the player's permission. */
+    private val writers = setOf("secret-of-mana-companion")
+
     private fun manifest(id: String): Pair<File, PackManifest> {
         val dir = File(packs, id)
         return dir to PackManifest.parse(File(dir, "manifest.json").readText())
@@ -69,7 +72,14 @@ class SnesPacksTest {
             val (dir, manifest) = manifest(id)
             assertEquals(id, manifest.id)
             assertTrue(PackManifest.isValidId(manifest.id))
-            assertFalse("$id must only read the game", manifest.canWriteMemory)
+            if (id in writers) {
+                // Changes the game only at the addresses it declares, all in work RAM.
+                assertTrue("$id asks to change the game", manifest.canWriteMemory)
+                assertTrue("$id declares what it writes", manifest.writeRanges.isNotEmpty())
+                manifest.writeRanges.forEach { assertTrue("$id writes outside work RAM: $it", it.first >= 0x7E0000L && it.last <= 0x7FFFFFL) }
+            } else {
+                assertFalse("$id must only read the game", manifest.canWriteMemory)
+            }
             val files = listOfNotNull(manifest.layoutFile, manifest.scriptFile) + manifest.styleFiles
             files.forEach { assertTrue("$id is missing $it", File(dir, it).isFile) }
             assertTrue("$id has no sample snapshot", File(dir, "sample-snapshot.json").isFile)
@@ -127,6 +137,9 @@ class SnesPacksTest {
     @Test
     fun secretOfManaHeroPage() =
         render("secret-of-mana-companion", "secret-of-mana-hero", mapOf("ui" to mapOf("navigate" to "hero")))
+
+    @Test
+    fun secretOfManaEquip() = page("secret-of-mana-companion", "secret-of-mana-equip", "equip")
 
     @Test
     fun secretOfManaGear() = page("secret-of-mana-companion", "secret-of-mana-gear", "gear")

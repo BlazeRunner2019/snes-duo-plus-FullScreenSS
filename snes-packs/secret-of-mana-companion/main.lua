@@ -60,6 +60,20 @@ local ARMWEAR = { "Wristband", "Elbow Pad", "Power Wrist", "Cobra Bracelet", "Wo
   "Golem Ring", "Frosty Ring", "Ivy Amulet", "Gold Bracelet", "Shield Ring", "Lazuli Ring", "Guardian Ring",
   "Gauntlet", "Ninja Gloves", "Dragon Ring", "Watcher Ring", "Imp's Ring", "Amulet Ring", "Faerie's Ring" }
 
+-- Each armor's defense, in the same order as the names (almarsguides' armor list; nil = not listed). A swap moves
+-- the hero's defense by the difference; evade and magic defense are left for the game's next recalculation.
+local HEAD_DEF = { 2, 3, 5, 7, 10, 13, 17, 21, 26, 32, 38, nil, 55, 66, 78, 140, 142, 143, 145, 150 }
+local BODY_DEF = { 3, 4, 7, 7, 13, 17, 22, 28, 34, 43, 52, 64, 78, 95, 115, 139, 240, 242, 245, 250 }
+local ARMS_DEF = { 1, 2, 4, 6, 8, 10, 13, 16, 20, 24, 29, 35, 41, 90, 91, 92, 93, 94, 95, 100 }
+
+local function armorDefense(id)
+  if id >= 0x01 and id <= 0x14 then return HEAD_DEF[id] end
+  if id >= 0x16 and id <= 0x29 then return BODY_DEF[id - 0x15] end
+  if id >= 0x2B and id <= 0x3E then return ARMS_DEF[id - 0x2A] end
+  if id == 0x00 or id == 0x15 or id == 0x2A then return 0 end -- nothing worn
+  return nil
+end
+
 local function armorName(id)
   if id >= 0x01 and id <= 0x14 then return HEADGEAR[id] end
   if id >= 0x16 and id <= 0x29 then return BODY_ARMOR[id - 0x15] end
@@ -95,7 +109,7 @@ local SEED_NAMES = { "Water", "Earth", "Wind", "Fire", "Light", "Dark", "Moon", 
 -- right (the game's default) the most cautious.
 local function grid(cell)
   local cells = {}
-  for i = 0, 15 do cells[#cells + 1] = { on = i == cell } end
+  for i = 0, 15 do cells[#cells + 1] = { on = i == cell, cell = i } end
   local col, row = cell % 4, cell // 4
   local stance = ({ "Charges in", "Moves in", "Holds back", "Keeps away" })[col + 1]
   local attack = ({ "attacks at once", "attacks often", "attacks when charged", "waits to fully charge" })[row + 1]
@@ -162,11 +176,12 @@ local function detail(h)
     exp = h.exp,
     weapon = forged <= 8 and FORMS[weaponType + 1][forged + 1] or WEAPONS[weaponType + 1],
     gear = {
-      { slot = "Head", name = armorName(u8(b + HEAD)) or "--" },
-      { slot = "Body", name = armorName(u8(b + BODY)) or "--" },
-      { slot = "Arms", name = armorName(u8(b + ARMS)) or "--" },
+      { slot = "Head", key = "head", name = armorName(u8(b + HEAD)) or "--" },
+      { slot = "Body", key = "body", name = armorName(u8(b + BODY)) or "--" },
+      { slot = "Arms", key = "arms", name = armorName(u8(b + ARMS)) or "--" },
     },
     grid = grid(gridCell),
+    graphic = h.graphic,
     stats = {
       { name = "Strength", value = u8(b + STR) },
       { name = "Agility", value = u8(b + AGI) },
@@ -184,6 +199,7 @@ local function detail(h)
     weapons = weapons,
     magic = magic,
     hasMagic = #magic > 0,
+    noMagic = #magic == 0,
   }
 end
 
@@ -247,6 +263,106 @@ local function inventory()
   return items, seeds, count
 end
 
+-- ---- Changing the game (memory-write permission, the manifest's `writes`) --------------------------------
+-- Only from a tap, and only once the player allows the pack to change the game; the app refuses any write outside
+-- the addresses manifest.json declares. Each action re-reads everything it changes first, so a tap made from a
+-- stale screen can't write stale values.
+
+local SLOT_OFFSET = { head = HEAD, body = BODY, arms = ARMS }
+local SLOT_NONE = { head = 0x00, body = 0x15, arms = 0x2A }
+local QUADRANT = 0xCC73 -- one byte per hero: the grid's quadrant (0 upper left, 1 lower left, 2 upper right, 3 lower right)
+local notice = nil -- what the last tap did, shown on the hero page
+
+local function blockFor(graphic)
+  for _, b in ipairs(BLOCKS) do
+    if u8(b + GRAPHIC) == graphic and u16(b + MAX_HP) > 0 then return b end
+  end
+  return nil
+end
+
+local function write8(addr, v)
+  local ok, why = mem.write8(W + addr, v)
+  if not ok then error(why or "write refused", 0) end
+end
+
+local function write16(addr, v)
+  local ok, why = mem.write16(W + addr, v)
+  if not ok then error(why or "write refused", 0) end
+end
+
+actions = actions or {}
+
+-- Equip gear list entry [index] (0-based, of the slot's list) on the hero drawn with [graphic].
+function actions.equip(graphic, slot, index)
+  graphic, index = tonumber(graphic), tonumber(index)
+  local ok, err = pcall(function()
+    local b = graphic and blockFor(graphic)
+    local base = GEAR[slot]
+    if not b or not base or not index or index < 0 or index > 11 then error("that hero or slot isn't there", 0) end
+    local code = graphic - 0x7F -- 1 boy, 2 girl, 3 sprite
+    local entry = u8(base + index)
+    if entry == 0xFF then error("that item is gone", 0) end
+    local newId = entry & 0x3F
+    local wearer = entry >> 6
+    if wearer ~= 0 and wearer ~= code then
+      error(armorName(newId) .. " is worn by " .. ({ "the boy", "the girl", "the sprite" })[wearer], 0)
+    end
+    local oldId = u8(b + SLOT_OFFSET[slot])
+    if oldId == newId then return end
+    local oldDef, newDef = armorDefense(oldId), armorDefense(newId)
+    if not oldDef or not newDef then error("this armor's defense isn't known: change it in the game's menu", 0) end
+    -- Unmark what the hero wore, mark the new piece, put it on, move defense by the difference.
+    for i = 0, 11 do
+      local v = u8(base + i)
+      if v == 0xFF then break end
+      if v >> 6 == code and i ~= index then write8(base + i, v & 0x3F) end
+    end
+    write8(base + index, newId | (code << 6))
+    write8(b + SLOT_OFFSET[slot], newId)
+    local def = u16(b + DEFENSE) + newDef - oldDef
+    write16(b + DEFENSE, math.max(0, math.min(999, def)))
+  end)
+  notice = ok and "Equipped." or ("Not changed: " .. tostring(err))
+  return { set = { picking = "" }, back = true }
+end
+
+-- Take off whatever the hero wears in [slot].
+function actions.unequip(graphic, slot)
+  graphic = tonumber(graphic)
+  local ok, err = pcall(function()
+    local b = graphic and blockFor(graphic)
+    local base = GEAR[slot]
+    if not b or not base then error("that hero or slot isn't there", 0) end
+    local code = graphic - 0x7F
+    local oldId = u8(b + SLOT_OFFSET[slot])
+    local oldDef = armorDefense(oldId)
+    if not oldDef then error("this armor's defense isn't known: change it in the game's menu", 0) end
+    for i = 0, 11 do
+      local v = u8(base + i)
+      if v == 0xFF then break end
+      if v >> 6 == code then write8(base + i, v & 0x3F) end
+    end
+    write8(b + SLOT_OFFSET[slot], SLOT_NONE[slot])
+    write16(b + DEFENSE, math.max(0, u16(b + DEFENSE) - oldDef))
+  end)
+  notice = ok and "Taken off." or ("Not changed: " .. tostring(err))
+  return { set = { picking = "" }, back = true }
+end
+
+-- Move the hero's action grid marker to [cell] (0-15).
+function actions.grid(graphic, cell)
+  graphic, cell = tonumber(graphic), tonumber(cell)
+  local ok, err = pcall(function()
+    local i = graphic and HERO_INDEX[graphic]
+    if not i or not blockFor(graphic) or not cell or cell < 0 or cell > 15 then error("that hero or square isn't there", 0) end
+    local col, row = cell % 4, cell // 4
+    write8(GRID + i, cell)
+    write8(QUADRANT + i, (row >= 2 and 1 or 0) + (col >= 2 and 2 or 0))
+  end)
+  notice = ok and "Action grid set." or ("Not changed: " .. tostring(err))
+  return nil
+end
+
 function update(ui)
   ui = ui or {}
   local party = {}
@@ -265,7 +381,7 @@ function update(ui)
     place = placeName(),
     party = {},
     tabs = {
-      { name = "PARTY", page = "party", on = page == "party" or page == "hero" },
+      { name = "PARTY", page = "party", on = page == "party" or page == "hero" or page == "equip" },
       { name = "GEAR", page = "gear", on = page == "gear" },
       { name = "WEAPONS", page = "weapons", on = page == "weapons" },
       { name = "ITEMS", page = "items", on = page == "items" },
@@ -279,9 +395,42 @@ function update(ui)
     }
   end
 
-  if page == "hero" and ui.selected then
+  out.notice = notice or ""
+  out.hasNotice = notice ~= nil
+  if (page == "hero" or page == "equip") and ui.selected then
     local h = party[(tonumber(ui.selected) or 0) + 1]
     if h then out.detail = detail(h) end
+    local slot = ui.picking
+    if page == "equip" and h and GEAR[slot] then
+      local code = h.graphic - 0x7F
+      local list = {}
+      for i = 0, 11 do
+        local v = u8(GEAR[slot] + i)
+        if v == 0xFF then break end
+        local name = armorName(v & 0x3F)
+        if name then
+          local who = v >> 6
+          list[#list + 1] = {
+            index = i, name = name, graphic = h.graphic, slot = slot,
+            def = armorDefense(v & 0x3F) and ("DEF " .. armorDefense(v & 0x3F)) or "DEF ?",
+            mine = who == code, other = who ~= 0 and who ~= code, free = who == 0,
+            who = who ~= 0 and ({ "Boy", "Girl", "Sprite" })[who] or "",
+          }
+        end
+      end
+      local pick = tonumber(ui.pick)
+      local chosen = nil
+      for _, it in ipairs(list) do
+        it.picked = it.index == pick
+        if it.picked then chosen = it end
+      end
+      out.picker = {
+        slot = slot:upper(), items = list, empty = #list == 0, graphic = h.graphic, key = slot,
+        chosen = chosen ~= nil and not chosen.other, index = chosen and chosen.index or -1,
+        question = chosen and (chosen.other and (chosen.name .. " is worn by the " .. chosen.who:lower())
+          or ("Put " .. chosen.name .. " on the " .. h.name:lower() .. "?")) or "Tap a piece to put it on",
+      }
+    end
   elseif page == "gear" then
     out.gear = {
       { title = "HEAD", items = gearList(GEAR.head) },

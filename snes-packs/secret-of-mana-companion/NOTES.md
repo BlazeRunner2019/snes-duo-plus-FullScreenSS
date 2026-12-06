@@ -37,10 +37,39 @@ Armor ids: headgear 0x01-0x14, body armor 0x16-0x29, armwear 0x2B-0x3E, each in 
 herb, 5 cup of wishes, 6 magic rope, 7 flammie drum, 8 moogle belt, 9 midge mallet, 10 barrel. Each weapon has
 nine forms, forged level 0 to 8 (Rusty Sword to Mana Sword).
 
+## Changing gear and the action grid
+
+The pack asks for the `memory-write` permission and lists in `manifest.json`'s `writes` the only addresses it may
+change; the app refuses anything else. Nothing is written until **Settings > Packs can change games** is on and
+you allow this pack when the app asks, and the app makes a save state just before (**Load state > Before pack
+changes**). Writes happen only from a tap, between frames.
+
+- **Gear**: on a hero's page tap Head, Body or Arms, pick a piece you own, then **Equip** (or **Take off**). The
+  pack moves the "worn by" mark in the gear list, puts the piece's id in the hero's slot (+0x1E0-+0x1E2) and
+  changes their defense (+0x1A5, u16) by the difference between the two pieces' defense (almarsguides' armor
+  list). Evade and magic defense aren't known per piece, so they catch up when the game next recalculates them
+  (equipping anything in the ring menu does). A piece another hero wears can't be taken; Ruby Armet's defense
+  isn't listed, so it can only be changed in the game's menu. Weapons aren't swapped: the weapon id's encoding
+  isn't documented.
+- **Action grid**: tap a square. The pack writes the cell (`$CC7A`+hero) and its quadrant (`$CC73`+hero: 0
+  upper left, 1 lower left, 2 upper right, 3 lower right), as the randomizer's notes describe.
+
+Not detected: cutscenes and mid-attack. Change gear from the field (or with the ring menu open), not during an
+event; if anything looks wrong, load **Before pack changes**.
+
+## Look
+
+"Royal ring menu": deep blue panels in gold pixel frames. Frames are cut to each panel's size from Kenney's
+[Fantasy UI Borders](https://kenney.nl/assets/fantasy-ui-borders) (CC0, `assets/ui/KENNEY-LICENSE.txt`); the font
+is [Pixelify Sans](https://github.com/google/fonts/tree/main/ofl/pixelifysans) (SIL Open Font License,
+`assets/fonts/OFL.txt`). No art from the game is bundled.
+
 ## Pages
 
 The location (map name, or the boss when the party is in a boss arena) and money sit on top of every page,
 with four tabs: **Party** (tap a hero for their page), **Gear**, **Weapons**, **Items**.
+
+- **Equip** (from a hero's page): the pieces you own for one slot, with defense and who wears each.
 
 - **Hero**: stats, HP and MP, weapon and magic levels, the weapon in hand, headgear, body armor and armwear,
   and the action grid with the cell chosen and what it means.

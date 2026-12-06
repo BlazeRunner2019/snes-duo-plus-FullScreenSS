@@ -1,5 +1,7 @@
 {
+ "hasNotice": true,
  "money": 23456,
+ "notice": "Action grid set.",
  "party": [
   {
    "color": "#d9634c",
@@ -285,7 +287,7 @@
   }
  ],
  "detail": {
-  "color": "#d9634c",
+  "color": "#e07fb0",
   "combat": [
    {
     "name": "Attack",
@@ -311,81 +313,145 @@
   "exp": 12345,
   "gear": [
    {
-    "name": "Steel Cap",
+    "key": "head",
+    "name": "Hair Ribbon",
     "slot": "Head"
    },
    {
-    "name": "Chain Vest",
+    "key": "body",
+    "name": "Kung Fu Dress",
     "slot": "Body"
    },
    {
-    "name": "Power Wrist",
+    "key": "arms",
+    "name": "Wristband",
     "slot": "Arms"
    }
   ],
+  "graphic": 129,
   "grid": {
    "cells": [
     {
+     "cell": 0,
+     "on": false
+    },
+    {
+     "cell": 1,
+     "on": false
+    },
+    {
+     "cell": 2,
+     "on": false
+    },
+    {
+     "cell": 3,
+     "on": false
+    },
+    {
+     "cell": 4,
+     "on": false
+    },
+    {
+     "cell": 5,
+     "on": false
+    },
+    {
+     "cell": 6,
      "on": true
     },
     {
+     "cell": 7,
      "on": false
     },
     {
+     "cell": 8,
      "on": false
     },
     {
+     "cell": 9,
      "on": false
     },
     {
+     "cell": 10,
      "on": false
     },
     {
+     "cell": 11,
      "on": false
     },
     {
+     "cell": 12,
      "on": false
     },
     {
+     "cell": 13,
      "on": false
     },
     {
+     "cell": 14,
      "on": false
     },
     {
-     "on": false
-    },
-    {
-     "on": false
-    },
-    {
-     "on": false
-    },
-    {
-     "on": false
-    },
-    {
-     "on": false
-    },
-    {
-     "on": false
-    },
-    {
+     "cell": 15,
      "on": false
     }
    ],
-   "text": "Charges in, attacks at once"
+   "text": "Holds back, attacks often"
   },
-  "hasMagic": false,
-  "hasMp": false,
-  "hp": 220,
-  "level": 18,
-  "magic": [],
-  "maxHp": 260,
-  "maxMp": 0,
-  "mp": 0,
-  "name": "Boy",
-  "role": "Sword",
+  "hasMagic": true,
+  "hasMp": true,
+  "hp": 180,
+  "level": 17,
+  "magic": [
+   {
+    "level": 0,
+    "name": "Gnome",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "level": 0,
+    "name": "Undine",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "level": 0,
+    "name": "Salamando",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "level": 0,
+    "name": "Sylphid",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "level": 0,
+    "name": "Luna",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "level": 0,
+    "name": "Dryad",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   },
+   {
+    "level": 0,
+    "name": "Wisp",
+    "skill": 0,
+    "text": "Lv 0 \u00b7 0%"
+   }
+  ],
+  "maxHp": 200,
+  "maxMp": 44,
+  "mp": 30,
+  "name": "Girl",
+  "noMagic": false,
+  "role": "Healer",
   "stats": [
    {
     "name": "Strength",
@@ -408,7 +474,7 @@
     "value": 14
    }
   ],
-  "weapon": "Herald Sword",
+  "weapon": "Chobin's Bow",
   "weapons": [
    {
     "equipped": false,
@@ -418,7 +484,7 @@
     "text": "Lv 2 \u00b7 0%"
    },
    {
-    "equipped": true,
+    "equipped": false,
     "level": 1,
     "name": "Sword",
     "skill": 55,
@@ -446,7 +512,7 @@
     "text": "Lv 0 \u00b7 0%"
    },
    {
-    "equipped": false,
+    "equipped": true,
     "level": 0,
     "name": "Bow",
     "skill": 0,
@@ -467,5 +533,54 @@
     "text": "Lv 0 \u00b7 0%"
    }
   ]
- }
+ },
+ "picker": {
+  "chosen": true,
+  "empty": false,
+  "graphic": 129,
+  "index": 1,
+  "items": [
+   {
+    "def": "DEF 7",
+    "free": false,
+    "graphic": 129,
+    "index": 0,
+    "mine": false,
+    "name": "Chain Vest",
+    "other": true,
+    "picked": false,
+    "slot": "body",
+    "who": "Boy"
+   },
+   {
+    "def": "DEF 17",
+    "free": false,
+    "graphic": 129,
+    "index": 1,
+    "mine": true,
+    "name": "Kung Fu Dress",
+    "other": false,
+    "picked": true,
+    "slot": "body",
+    "who": "Girl"
+   },
+   {
+    "def": "DEF 7",
+    "free": false,
+    "graphic": 129,
+    "index": 2,
+    "mine": false,
+    "name": "Midge Robe",
+    "other": true,
+    "picked": false,
+    "slot": "body",
+    "who": "Sprite"
+   }
+  ],
+  "key": "body",
+  "question": "Put Kung Fu Dress on the girl?",
+  "slot": "BODY"
+ },
+ "_writePerm": 0,
+ "_writePermLabel": "NOT ASKED"
 }
